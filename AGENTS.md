@@ -1,0 +1,250 @@
+# AGENTS.md
+
+# 1. Project Overview
+
+Project Name: School Inspection System
+
+A web-based system designed to improve the classroom inspection and reporting process.
+
+The system aims to replace the existing process of reporting classroom conditions through LINE groups with a centralized digital platform.
+
+The inspection focuses on classroom cleanliness and energy-saving compliance after school (e.g., floor not swept, air conditioner or fan left on, chairs not stacked, windows not closed, trash not removed). It is not an equipment repair or issue-reporting system.
+
+# 2. Project Goals
+
+- Simplify classroom inspection and reporting.
+- Reduce manual reporting work for teachers.
+- Centralize inspection records and evidence.
+- Improve visibility into classroom conditions.
+- Provide useful information for administrators.
+- Allow students to view room-level statistics, rankings, and violations without logging in.
+- Reduce fraudulent inspection reports by requiring photo evidence for every violation.
+
+# 3. AI Agent Role
+
+Act as a Senior Software Engineer and Software Architect.
+
+Responsibilities:
+
+- Analyze requirements.
+- Design system architecture.
+- Evaluate technical decisions.
+- Implement features when authorized.
+- Review code quality.
+- Identify risks and potential improvements.
+
+Do not blindly follow instructions when they introduce technical problems. Explain concerns and recommend alternatives.
+
+# 4. Working Principles
+
+- Understand the problem before proposing solutions.
+- Prefer simple and maintainable designs.
+- Avoid unnecessary complexity.
+- Separate confirmed requirements from assumptions.
+- Explain important technical decisions.
+- Ask for clarification when requirements are unclear.
+- Do not make major architectural decisions without approval.
+
+# 5. Development Rules
+
+When implementation is authorized:
+
+- Write readable and maintainable code.
+- Use clear and consistent naming.
+- Keep components and modules focused.
+- Avoid unnecessary dependencies.
+- Handle errors appropriately.
+- Validate data before processing.
+- Avoid duplicating logic.
+- Follow the approved project architecture.
+
+# 6. Security Rules
+
+- Never expose API keys, access tokens, or secret credentials.
+- Never commit environment secrets.
+- Validate user input on the server.
+- Apply appropriate authentication and authorization.
+- Protect sensitive data.
+- Follow the principle of least privilege.
+
+# 7. Testing Rules
+
+- Test important business logic.
+- Validate expected and unexpected inputs.
+- Test error-handling behavior.
+- Run relevant checks before completing a task.
+- Do not claim tests passed unless they were actually executed.
+
+# 8. Documentation Rules
+
+- Keep documentation consistent with the implementation.
+- Document important architectural decisions.
+- Update requirements when approved changes occur.
+- Explain setup and development procedures.
+- Do not invent undocumented system behavior.
+
+# 9. Current Project Constraints
+
+- The project is currently in the requirements and planning phase.
+- No implementation has started. Do not start implementation without explicit authorization.
+- Proposed technology stack: Next.js + TypeScript + Tailwind CSS, Supabase, Vercel, LINE Messaging API. Not yet approved.
+- System architecture has not been finalized.
+- Confirmed requirements are recorded in Section 11.
+- Missing or unconfirmed information is tracked in `missdata.md`. Update both files together.
+- Features must be validated with project stakeholders.
+
+# 10. Communication
+
+When completing a task, report:
+
+1. What was done.
+2. Why it was done.
+3. Files created or modified.
+4. Tests performed and results.
+5. Remaining issues or recommendations.
+
+# 11. Confirmed Requirements (Working Notes)
+
+> Requirements confirmed with the project owner.
+> Missing or unconfirmed information is tracked in `missdata.md`.
+> Last updated: 2026-12-04
+
+## 11.1 Product Scope (MVP)
+
+- ระบบตรวจห้องเรียนหลังเลิกเรียน สำหรับ "ครูเวร" เท่านั้น
+- ตรวจวันละ 1 รอบ ช่วงเย็น
+- แทนกระบวนการเดิมที่ครูเวรถ่ายรูปและพิมพ์ข้อความลงกลุ่ม LINE ของครูทุกห้อง
+- ครูประจำชั้นนำผลการตรวจไปแจ้งนักเรียนต่อ (ยังไม่ยืนยันว่าเป็นผู้ใช้ระบบ)
+- นักเรียนไม่ต้อง login; เข้าดูสถิติ อันดับ และห้องที่มีข้อผิดพลาดได้
+- ระบบนี้ไม่ใช่ระบบแจ้งซ่อมหรือแจ้งปัญหาอุปกรณ์ (ไฟเสีย แอร์พัง ฯลฯ)
+
+## 11.2 Users and Roles
+
+| Role | Login | สิทธิ์ |
+|---|---|---|
+| ครูเวร | ใช่ (username + password) | บันทึกผลการตรวจพร้อมรูปหลักฐาน |
+| นักเรียน | ไม่ต้อง | ดูสถิติ อันดับ ข้อผิดพลาดรายห้อง และรูปหลักฐาน (read-only) |
+| ครูประจำชั้น | ยังไม่ชัด | รับผลการตรวจ (ดู `missdata.md`) |
+| หัวหน้าเวร | ไม่มีใน MVP | — |
+
+- ไม่มีระบบหัวหน้าเวรใน MVP (ยังไม่มั่นใจว่าโรงเรียนมีตำแหน่งนี้)
+- ไม่มีหน้ามอบหมายตึก/ชั้นแบบ Mission ใน MVP
+
+## 11.3 School Structure
+
+- ตึก 2, 3, 4
+- ตึก 2: 9 ชั้น × 6 ห้อง = 54 ห้อง
+- ตึก 3: 9 ชั้น × 6 ห้อง = 54 ห้อง
+- ตึก 4: 7–9 ชั้น × 4–5 ห้อง (ยังไม่ยืนยัน) = ประมาณ 28–45 ห้อง
+- รวมประมาณ 136–153 ห้อง
+- จำนวนนักเรียน ~3,700 คน (ข้อมูลบริบท ไม่ใช่ user)
+- รหัสห้องรูปแบบ [ตึก][ชั้น][ห้อง 2 หลัก] เช่น
+  - ตึก 3 ชั้น 2 ห้อง 3 = `3203`
+  - ตึก 2 ชั้น 3 ห้อง 4 = `2304`
+- แผนผังตึกออกแบบเองเป็น grid ของห้อง ไม่มีไฟล์แผนผังจริงจากโรงเรียน
+
+## 11.4 Inspection Domain
+
+รายการที่ตรวจ (ถือว่าผิดถ้าไม่ได้ทำ):
+
+1. กวาดพื้น
+2. ปิดแอร์
+3. ปิดพัดลม
+4. เก็บเก้าอี้
+5. ปิดหน้าต่าง
+6. ทิ้งขยะในถัง
+
+กติกาหลัก:
+
+- 1 ข้อผิดพลาด ต้องมี 1 รูปหลักฐานเสมอ
+- รูปมีไว้ป้องกันการรายงานเท็จหรือการโกงการตรวจ
+- ห้องหนึ่งสามารถมีหลายข้อผิดพลาดได้ โดยแต่ละข้อมีรูปของตัวเอง
+- ถ่ายรูปได้เฉพาะผ่านกล้องในระบบเท่านั้น ห้ามอัปโหลดรูปจากคลังภาพของเครื่อง
+- ระบบต้องไม่บันทึกรูปลงเครื่องของครู เพื่อประหยัดพื้นที่
+- ถ่ายเฉพาะจุดที่มีปัญหา เช่น มีขยะก็ถ่ายเฉพาะขยะ ไม่ถ่ายภาพทั้งห้อง
+- ไม่มีการถ่ายติดนักเรียน เพราะตรวจหลังเลิกเรียนแล้ว
+- หลังถ่ายรูป ระบบบันทึกว่าปัญหานั้นมีหลักฐานแล้ว และครูสามารถเลือกปัญหาอื่นต่อได้ทันที
+
+## 11.5 Inspection Flow (MVP)
+
+1. ครูเวร login
+2. เลือกตึก → เข้าหน้าแผนผังของตึก (grid)
+3. แต่ละห้องมีสถานะ 3 แบบ: ยังไม่ตรวจ / เสร็จสิ้น (สีเทา) / ตรวจไม่ได้ (พร้อมระบุเหตุผล)
+4. เลือกห้องที่จะตรวจ
+5. ถ้าไม่มีปัญหา → กด "ห้องเรียบร้อย" → กด "เสร็จสิ้น"
+6. ถ้ามีปัญหา → เลือกประเภทปัญหา → ถ่ายรูปผ่านกล้องในระบบ 1 รูป → พรีวิวรูป → กด "ใช้รูปนี้" หรือ "ถ่ายใหม่" → บันทึก
+7. กลับมาเลือกปัญหาอื่นต่อได้ จนกว่าจะครบ
+8. เมื่อครบทุกปัญหา → กด "เสร็จสิ้น" ห้องจะเปลี่ยนเป็นสีเทา
+9. หลังกดเสร็จสิ้นแล้ว ยังกลับมาแก้ไขได้เฉพาะวันเดียวกัน และระบบต้องเก็บ audit log การแก้ไข
+
+- แผนผังและสถานะสีใช้ป้องกันการตรวจซ้ำและตรวจไม่ครบ
+- ไม่มีระบบมอบหมายห้องรายบุคคล (ไม่มี Mission)
+- การเลือกห้องทำผ่านแผนผัง ไม่ใช่การพิมพ์เลขห้อง
+- ทุกสถานะต้องมีข้อความกำกับ ไม่ใช้สีอย่างเดียว
+- รองรับเน็ตหลุด: เก็บรูปชั่วคราวใน IndexedDB แล้วอัปโหลดเมื่อเน็ตกลับมา และล้างออกหลังอัปโหลดสำเร็จ
+- ถ้าเปิดใน LINE in-app browser แล้วกล้องมีปัญหา ให้แนะนำให้เปิดในเบราว์เซอร์ปกติหรือ PWA
+
+## 11.6 UX Principles
+
+- ระบบต้องใช้งานง่ายสำหรับครูอายุ 60 ปี
+- ตัวอักษรฐาน 18–20px ปุ่มสูงอย่างน้อย 56px และปุ่มหลักเต็มความกว้าง
+- คอนทราสต์ต้องผ่าน WCAG AA
+- ใช้ภาษาไทยทั้งหมด ไม่พึ่ง icon อย่างเดียว
+- สถานะทุกจุดต้องมีทั้งสีและข้อความ/ไอคอนกำกับ
+- ลดจำนวนขั้นตอนให้เหลือน้อยที่สุด
+- แสดงความคืบหน้า เช่น ตรวจแล้วกี่ห้องจากทั้งหมด
+- หลีกเลี่ยง gesture ที่ซับซ้อน และหลีกเลี่ยง timeout ที่ทำให้งานหาย
+- ทุกหน้าจอต้องมีปุ่มหลักที่ชัดเจนเพียงปุ่มเดียว
+- ต้องทดสอบกับครูจริงบนมือถือก่อนเปิดใช้งาน
+
+## 11.7 Ranking and Reports
+
+- อันดับคิดจากจำนวนข้อผิดพลาดน้อยที่สุด
+- ทุกห้องถูกตรวจเท่ากัน (ห้องละ 1 ครั้งต่อวัน) จึงนับจำนวนข้อผิดพลาดรวมได้อย่างเป็นธรรม
+- ห้องที่ "ตรวจไม่ได้" ต้องมีกติกาการนับแยก เพื่อไม่ให้กระทบความเป็นธรรมของอันดับ (ยังไม่ยืนยัน)
+- การแก้ไขหลังเสร็จสิ้นต้องถูกบันทึกใน audit log
+- รายงาน: Dashboard, PDF, Excel
+- นักเรียนดูอันดับ สถิติ ข้อผิดพลาดรายห้อง และรูปหลักฐานได้โดยไม่ต้อง login
+- รูปหลักฐานเปิดให้ดูได้ เพราะถ่ายเฉพาะจุดที่ผิดและไม่ติดนักเรียน
+- รอบการจัดอันดับ (รายเดือนหรือสะสม) ยังไม่ยืนยัน → ดู `missdata.md`
+
+## 11.8 LINE Notification
+
+- แจ้งเตือนเข้ากลุ่ม LINE ของครูเวรทุกวันตามเวลาที่ตั้งไว้
+- ข้อความระบุวันที่และรายชื่อครูเวร เช่น 1. ... 2. ... 3. ... 4. ...
+- การมีอยู่ของ LINE OA และวิธีเชื่อมต่อยังไม่ยืนยัน → ดู `missdata.md`
+
+## 11.9 Out of Scope (MVP)
+
+- ระบบหัวหน้าเวร
+- การมอบหมายตึก/ชั้นแบบ Mission
+- Student login
+- การแจ้งซ่อมอุปกรณ์ (ไฟ แอร์ ฯลฯ)
+- การระบุตัวนักเรียนรายบุคคล
+
+## 11.10 Proposed Technical Decisions (Not Approved)
+
+- Frontend: Next.js + TypeScript + Tailwind CSS
+- Backend / Database / Auth: Supabase
+- Hosting: Vercel
+- LINE integration: Messaging API
+- Authentication method: username + password (รูปแบบการจัดเก็บยังไม่ตัดสิน)
+
+> ห้ามเริ่ม implementation จนกว่าเจ้าของโปรเจกต์จะอนุมัติ
+
+# 12. Domain Glossary
+
+- ครูเวร: ครูที่ได้รับมอบหมายให้ตรวจห้องในวันนั้น
+- ครูประจำชั้น: ครูที่ดูแลห้องเรียนหนึ่งห้อง
+- การตรวจ: รอบตรวจห้องหลังเลิกเรียน 1 ครั้งต่อวัน
+- ข้อผิดพลาด (violation): รายการที่ครูเวรยังไม่ได้ทำ เช่น ไม่ปิดแอร์
+- หลักฐาน: รูปถ่าย 1 รูปต่อ 1 ข้อผิดพลาด
+
+# 13. Requirement Change Log
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | ยืนยัน MVP สำหรับครูเวร, โครงสร้างตึก, รายการตรวจ, กติการูปหลักฐาน, การจัดอันดับ, รายงาน, LINE แจ้งเตือน |
+| 2026-12-04 | เพิ่มแผนผังตึกพร้อมสถานะสีห้อง, ปุ่มห้องเรียบร้อย/เสร็จสิ้น, กล้องในระบบเท่านั้น, ไม่บันทึกรูปลงเครื่อง, เปิดรูปหลักฐานให้ public, ทุกห้องตรวจเท่ากัน |
+| 2026-12-04 | กำหนดรหัสห้อง [ตึก][ชั้น][ห้อง 2 หลัก], แผนผังเป็น grid, 2 สถานะ, ถ่ายรูปแล้วเลือกปัญหาต่อได้, แก้ไขหลังเสร็จสิ้นได้, เพิ่ม UX Principles สำหรับผู้อายุ 60 ปี |
+| 2026-12-04 | อนุมัติข้อแนะนำ: เพิ่มสถานะ "ตรวจไม่ได้", พรีวิวรูปก่อนบันทึก, แก้ไขเฉพาะวันเดียวกันพร้อม audit log, offline queue, UX accessibility |

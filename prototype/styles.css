@@ -254,6 +254,7 @@ p {
 
 .field {
   display: block;
+  margin-bottom: 16px;
 }
 
 .field > span {
@@ -680,4 +681,278 @@ p {
   #app {
     padding-top: 28px;
   }
+}
+
+/* Public (student) pages */
+.section-title {
+  margin: 24px 0 10px;
+  font-size: 20px;
+}
+
+.search-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.search-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  padding: 12px 14px;
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  outline: none;
+}
+
+.search-row input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(21, 101, 192, 0.12);
+}
+
+.search-btn {
+  flex: 0 0 108px;
+  width: auto;
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.chip {
+  min-height: 48px;
+  padding: 6px 14px;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.chip.active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.ranking li.ranking-row {
+  padding: 0;
+}
+
+.ranking-btn {
+  display: flex;
+  width: 100%;
+  min-height: 58px;
+  padding: 10px 14px;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ranking-btn:active {
+  background: #f0f5fb;
+}
+
+.rank-arrow {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 26px;
+  line-height: 1;
+}
+
+.detail-card {
+  text-align: center;
+}
+
+.detail-rank {
+  margin-bottom: 12px;
+  color: var(--primary-dark);
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.stat {
+  padding: 10px 6px;
+  border-radius: 12px;
+  background: #eef4fb;
+}
+
+.stat-value {
+  display: block;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.banner.warn {
+  background: var(--warning-bg);
+  color: #e65100;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.violation-chip {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffebee;
+  color: #b71c1c;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+button.violation-chip {
+  cursor: pointer;
+}
+
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.history-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 800;
+}
+
+.history-date {
+  font-size: 17px;
+}
+
+.history-status {
+  font-size: 15px;
+}
+
+.history-status.good {
+  color: var(--success);
+}
+
+.history-status.bad {
+  color: var(--danger);
+}
+
+.history-status.warn {
+  color: #e65100;
+}
+
+.history-status.pending {
+  color: var(--muted);
+}
+
+.history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 6px;
+}
+
+.link-btn {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.field textarea {
+  width: 100%;
+  min-height: 140px;
+  padding: 12px 14px;
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+  resize: vertical;
+}
+
+.field textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(21, 101, 192, 0.12);
+}
+
+.file-picker {
+  position: relative;
+  display: block;
+}
+
+.file-picker input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.file-picker .btn {
+  width: 100%;
+  pointer-events: none;
+}
+
+.evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.evidence-grid img {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  object-fit: cover;
 }

@@ -28,7 +28,12 @@ function defaultState() {
     finishMode: null,
     unavailableReason: "",
     otherReason: "",
-    rankingTab: "week",
+    publicTab: "week",
+    publicBuilding: "all",
+    detailRoom: null,
+    evidence: null,
+    appeal: null,
+    appealRef: null,
     editing: false,
     editBackup: null,
     focusFloor: null,
@@ -43,16 +48,42 @@ function normalizeState(value) {
   next.editing = false;
   next.editBackup = null;
   next.focusFloor = null;
+  next.evidence = null;
+  if (next.appeal) {
+    const valid =
+      typeof next.appeal.room === "string" &&
+      Array.isArray(next.appeal.violations) &&
+      next.appeal.violations.length > 0;
+    next.appeal = valid ? { ...next.appeal, files: [] } : null;
+  }
+
+  if (next.screen === "appeal" || next.screen === "evidence") {
+    next.screen = next.detailRoom ? "roomDetail" : "public";
+  }
 
   // "camera" and "preview" are transient: their in-memory state is not persisted,
   // so a reload returns to the room screen instead of crashing on a missing photo.
-  const screens = ["login", "buildings", "floorplan", "room", "finish", "unavailable", "ranking"];
+  const screens = [
+    "login",
+    "buildings",
+    "floorplan",
+    "room",
+    "finish",
+    "unavailable",
+    "public",
+    "roomDetail",
+    "appealDone",
+  ];
   if (!screens.includes(next.screen)) {
     next.screen = next.building ? (next.room ? "room" : "floorplan") : "login";
   }
 
   if (next.building && !BUILDINGS[next.building]) next.building = null;
   if (next.room && !allRooms(next.building).includes(next.room)) next.room = null;
+  if (next.detailRoom && !isValidRoomCode(next.detailRoom)) next.detailRoom = null;
+  if (["roomDetail", "appealDone"].includes(next.screen) && !next.detailRoom) {
+    next.screen = "public";
+  }
 
   // Prototype stores only how many photos exist, never the image data itself,
   // so the saved state stays small and nothing is kept on the device.
@@ -88,9 +119,12 @@ let state = loadState();
 
 function saveState() {
   try {
-    // Only counts are persisted; the pending photo stays in memory so the
-    // browser never stores image data on the device.
-    const { pendingPhoto, ...persisted } = state;
+    // Only counts are persisted; the pending photo and appeal uploads stay in
+    // memory so the browser never stores image data on the device.
+    const { pendingPhoto, evidence, ...persisted } = state;
+    if (persisted.appeal) {
+      persisted.appeal = { ...persisted.appeal, files: [] };
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
   } catch {
     // Prototype only: ignore storage failures.
@@ -146,6 +180,95 @@ function problemById(id) {
   return PROBLEMS.find((item) => item.id === id);
 }
 
+function problemLabel(id) {
+  return problemById(id)?.label || "ไม่ระบุปัญหา";
+}
+
+const PUBLIC_PERIODS = {
+  week: { label: "รายสัปดาห์", days: 5 },
+  month: { label: "รายเดือน", days: 30 },
+  term: { label: "ภาคเรียน", days: 90 },
+};
+
+function hashCode(text) {
+  let hash = 7;
+  for (let index = 0; index < text.length; index += 1) {
+    hash = (hash * 31 + text.charCodeAt(index)) % 1000003;
+  }
+  return hash;
+}
+
+function dayLabel(offset) {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() - offset);
+  return date.toLocaleDateString("th-TH", { day: "numeric", month: "short" });
+}
+
+// Today's public record comes from the real prototype state, so inspecting a
+// room in the teacher flow immediately changes what students see.
+function todayRecord(code) {
+  const live = state.rooms[code];
+  if (!live || live.status === "todo") {
+    return { status: "todo", violations: [], count: 0, reason: "" };
+  }
+  if (live.status === "unavailable") {
+    return { status: "unavailable", violations: [], count: 1, reason: live.reason || "" };
+  }
+  const violations = Object.keys(live.problems || {}).filter(
+    (id) => (live.problems[id]?.count || 0) > 0,
+  );
+  return { status: "done", violations, count: violations.length, reason: "" };
+}
+
+// Past days are deterministic demo data so every room has a believable history.
+function demoViolations(code, offset) {
+  if (offset === 0) return todayRecord(code).violations;
+  const seed = hashCode(code) + offset * 977;
+  const roll = seed % 100;
+  if (roll < 55) return [];
+  const count = roll < 85 ? 1 : 2;
+  const picks = [];
+  for (let index = 0; index < count; index += 1) {
+    const id = PROBLEMS[(seed + index * 37) % PROBLEMS.length].id;
+    if (!picks.includes(id)) picks.push(id);
+  }
+  return picks;
+}
+
+function dayCount(code, offset) {
+  return offset === 0 ? todayRecord(code).count : demoViolations(code, offset).length;
+}
+
+function periodScore(code, period) {
+  const days = PUBLIC_PERIODS[period].days;
+  let total = 0;
+  for (let offset = 0; offset < days; offset += 1) total += dayCount(code, offset);
+  return total;
+}
+
+function rankingFor(period, building) {
+  const codes = [];
+  Object.keys(BUILDINGS).forEach((id) => {
+    if (building !== "all" && Number(id) !== Number(building)) return;
+    allRooms(Number(id)).forEach((code) => codes.push(code));
+  });
+  return codes
+    .map((code) => ({ code, score: periodScore(code, period) }))
+    .sort((a, b) => a.score - b.score || a.code.localeCompare(b.code));
+}
+
+function rankOf(code, period) {
+  return rankingFor(period, "all").findIndex((item) => item.code === code) + 1;
+}
+
+function isValidRoomCode(code) {
+  if (!/^[234][1-9]\d{2}$/.test(code)) return false;
+  const building = Number(code[0]);
+  const room = Number(code.slice(2));
+  return room >= 1 && room <= BUILDINGS[building].roomsPerFloor;
+}
+
 function topbar(title, backAction) {
   return `
     <div class="topbar">
@@ -174,6 +297,9 @@ function renderLogin() {
       <button class="btn btn-primary" type="submit">เข้าสู่ระบบ</button>
     </form>
     <p class="muted center small">Prototype: กรอกอะไรก็ได้</p>
+    <div class="actions">
+      <button class="btn btn-outline" data-action="public">ดูอันดับและสถิติ (สำหรับนักเรียน)</button>
+    </div>
   `;
 }
 
@@ -199,7 +325,7 @@ function renderBuildings() {
     <p class="muted">เลือกตึกที่ต้องตรวจ</p>
     <div class="stack">${cards}</div>
     <div class="actions">
-      <button class="btn btn-outline" data-action="ranking">ดูอันดับ (ตัวอย่าง)</button>
+      <button class="btn btn-outline" data-action="public">ดูสถิติและอันดับ (โหมดนักเรียน)</button>
       <button class="btn btn-ghost" data-action="reset">เริ่มใหม่ (ล้างข้อมูล prototype)</button>
     </div>
   `;
@@ -403,60 +529,234 @@ function renderUnavailable() {
   `;
 }
 
-function renderRanking() {
-  const demo = {
-    week: [
-      ["3203", 0],
-      ["2304", 1],
-      ["4102", 1],
-      ["3105", 2],
-      ["2201", 3],
-    ],
-    month: [
-      ["2304", 2],
-      ["3203", 3],
-      ["4102", 4],
-      ["3105", 5],
-      ["2201", 6],
-    ],
-    term: [
-      ["4102", 8],
-      ["2304", 9],
-      ["3203", 10],
-      ["3105", 12],
-      ["2201", 15],
-    ],
-  };
-
-  const labels = { week: "รายสัปดาห์", month: "รายเดือน", term: "ภาคเรียน" };
-  const rows = demo[state.rankingTab]
-    .map(
-      ([code, count], index) => `
-        <li>
-          <span class="rank">${index + 1}</span>
-          <span class="rank-room">${code}</span>
-          <span class="rank-count">${count} ครั้ง</span>
+function renderPublic() {
+  const list = rankingFor(state.publicTab, state.publicBuilding).slice(0, 10);
+  const rows = list
+    .map((item, index) => {
+      return `
+        <li class="ranking-row">
+          <button class="ranking-btn" data-action="open-room" data-room="${item.code}">
+            <span class="rank">${index + 1}</span>
+            <span class="rank-room">${item.code}</span>
+            <span class="rank-count">${item.score} ครั้ง</span>
+            <span class="rank-arrow" aria-hidden="true">›</span>
+          </button>
         </li>
+      `;
+    })
+    .join("");
+
+  const todayIssues = Object.keys(state.rooms)
+    .filter((code) => {
+      const record = todayRecord(code);
+      return record.status === "done" && record.count > 0;
+    })
+    .slice(0, 5);
+
+  const tabs = Object.keys(PUBLIC_PERIODS)
+    .map(
+      (tab) => `
+        <button class="tab ${state.publicTab === tab ? "active" : ""}"
+          data-action="public-tab" data-tab="${tab}">${PUBLIC_PERIODS[tab].label}</button>
+      `,
+    )
+    .join("");
+
+  const buildings = ["all", 2, 3, 4]
+    .map(
+      (id) => `
+        <button class="chip ${String(state.publicBuilding) === String(id) ? "active" : ""}"
+          data-action="public-building" data-building="${id}">${id === "all" ? "ทุกตึก" : `ตึก ${id}`}</button>
       `,
     )
     .join("");
 
   return `
-    ${topbar("อันดับห้องเรียน (ตัวอย่าง)", "back-buildings")}
-    <div class="tabs">
-      ${Object.keys(labels)
-        .map(
-          (tab) => `
-            <button class="tab ${state.rankingTab === tab ? "active" : ""}"
-              data-action="ranking-tab" data-tab="${tab}">${labels[tab]}</button>
-          `,
-        )
-        .join("")}
-    </div>
+    ${topbar("สถิติและอันดับ", "back-login")}
+    <p class="muted small">โหมดนักเรียน · ดูได้โดยไม่ต้องเข้าสู่ระบบ</p>
+    <form id="room-search-form" class="search-row">
+      <input id="room-search" inputmode="numeric" placeholder="ค้นหารหัสห้อง เช่น 3203" aria-label="ค้นหารหัสห้อง" />
+      <button class="btn btn-primary search-btn" type="submit">ดูห้อง</button>
+    </form>
+    <div class="tabs">${tabs}</div>
+    <div class="filter-row">${buildings}</div>
+    <p class="muted small">10 อันดับแรก · ห้องที่ผิดน้อยที่สุด</p>
     <ol class="ranking">${rows}</ol>
-    <p class="muted center small">ข้อมูลตัวอย่างสำหรับทดสอบ UX เท่านั้น</p>
+    ${
+      todayIssues.length
+        ? `<h2 class="section-title">ห้องที่มีปัญหาวันนี้</h2>
+           <div class="chips">${todayIssues
+             .map((code) => `<button class="violation-chip" data-action="open-room" data-room="${code}">${code}</button>`)
+             .join("")}</div>`
+        : `<p class="muted small">วันนี้ยังไม่มีห้องที่มีปัญหา (หรือยังตรวจไม่เสร็จ)</p>`
+    }
+    <p class="muted center small">ข้อมูลตัวอย่างสำหรับทดสอบ UX · ตัวเลขยังไม่ใช่ของจริง</p>
   `;
 }
+
+function renderRoomDetail() {
+  const code = state.detailRoom;
+  const building = Number(code[0]);
+  const floor = Number(code[1]);
+  const scores = {
+    week: periodScore(code, "week"),
+    month: periodScore(code, "month"),
+    term: periodScore(code, "term"),
+  };
+
+  const today = todayRecord(code);
+  const todayStatus =
+    today.status === "done"
+      ? today.count > 0
+        ? `พบ ${today.count} ข้อ`
+        : "✓ ตรวจแล้ว เรียบร้อย"
+      : today.status === "unavailable"
+        ? `ตรวจไม่ได้${today.reason ? ` (${today.reason})` : ""}`
+        : "ยังไม่ตรวจ";
+
+  const history = [];
+  for (let offset = 0; offset < 7; offset += 1) {
+    const violations = offset === 0 ? today.violations : demoViolations(code, offset);
+    let status;
+    if (offset === 0 && today.status === "todo") {
+      status = { text: "ยังไม่ตรวจ", cls: "pending" };
+    } else if (offset === 0 && today.status === "unavailable") {
+      status = { text: "ตรวจไม่ได้", cls: "warn" };
+    } else if (violations.length) {
+      status = { text: `พบ ${violations.length} ข้อ`, cls: "bad" };
+    } else {
+      status = { text: "เรียบร้อย", cls: "good" };
+    }
+
+    history.push(`
+      <li class="history-item">
+        <div class="history-head">
+          <span class="history-date">${offset === 0 ? "วันนี้" : dayLabel(offset)}</span>
+          <span class="history-status ${status.cls}">${status.text}</span>
+        </div>
+        ${
+          violations.length
+            ? `<div class="chips">${violations
+                .map((id) => `<span class="violation-chip">${problemLabel(id)}</span>`)
+                .join("")}</div>`
+            : ""
+        }
+        ${
+          violations.length
+            ? `<div class="history-actions">
+                 <button class="link-btn" data-action="view-evidence" data-offset="${offset}">ดูรูปหลักฐาน</button>
+                 <button class="link-btn" data-action="appeal" data-offset="${offset}">ยื่นคำร้องขอคืนคะแนน</button>
+               </div>`
+            : ""
+        }
+      </li>
+    `);
+  }
+
+  return `
+    ${topbar(`${code} · ${BUILDINGS[building].name} ชั้น ${floor}`, "back-public")}
+    <div class="card detail-card">
+      <div class="detail-rank">อันดับ ${rankOf(code, "week")} สัปดาห์นี้</div>
+      <div class="stat-grid">
+        <div class="stat"><span class="stat-value">${scores.week}</span><span class="stat-label">สัปดาห์</span></div>
+        <div class="stat"><span class="stat-value">${scores.month}</span><span class="stat-label">เดือน</span></div>
+        <div class="stat"><span class="stat-value">${scores.term}</span><span class="stat-label">ภาคเรียน</span></div>
+      </div>
+      <p class="muted small center">จำนวนข้อผิดพลาด (น้อยกว่าดีกว่า)</p>
+    </div>
+    <div class="banner ${today.count > 0 ? "warn" : today.status === "done" ? "success" : "info"}">
+      วันนี้: ${todayStatus}
+    </div>
+    <h2 class="section-title">ประวัติ 7 วัน</h2>
+    <ul class="history">${history.join("")}</ul>
+    <p class="muted small">ยื่นคำร้องขอคืนคะแนนได้ภายใน 7 วันหลังการตรวจ · รูปหลักฐานเป็นภาพจำลองสำหรับทดสอบ UX</p>
+  `;
+}
+
+function renderEvidence() {
+  const { room, offset } = state.evidence;
+  const violations = offset === 0 ? todayRecord(room).violations : demoViolations(room, offset);
+  const index = Math.min(state.evidence.index || 0, Math.max(violations.length - 1, 0));
+  const label = problemLabel(violations[index]);
+  const photo = makePhoto(room, label, dayLabel(offset));
+
+  return `
+    ${topbar(`หลักฐาน · ${room}`, "back-detail")}
+    <p class="muted small center">${offset === 0 ? "วันนี้" : dayLabel(offset)} · ${index + 1} / ${violations.length}</p>
+    <img class="preview-img" src="${photo}" alt="รูปหลักฐานจำลอง ${label}" />
+    <p class="lead center">${label}</p>
+    <div class="stack">
+      <button class="btn btn-outline" data-action="evidence-prev" ${index === 0 ? "disabled" : ""}>รูปก่อนหน้า</button>
+      <button class="btn btn-outline" data-action="evidence-next" ${index >= violations.length - 1 ? "disabled" : ""}>รูปถัดไป</button>
+      <button class="btn btn-ghost" data-action="back-detail">กลับไปหน้าห้อง</button>
+    </div>
+  `;
+}
+
+function renderAppeal() {
+  const appeal = state.appeal;
+  const label = appeal.offset === 0 ? "วันนี้" : dayLabel(appeal.offset);
+  const files = appeal.files || [];
+
+  return `
+    ${topbar("ยื่นคำร้องขอคืนคะแนน", "back-detail")}
+    <div class="card">
+      <div class="summary-room">${appeal.room}</div>
+      <p class="muted small">${label}</p>
+      <div class="chips">${appeal.violations
+        .map((id) => `<span class="violation-chip">${problemLabel(id)}</span>`)
+        .join("")}</div>
+    </div>
+    <label class="field">
+      <span>เหตุผลที่ขอคืนคะแนน</span>
+      <textarea id="appeal-reason" rows="5" placeholder="อธิบายสาเหตุ เช่น แอร์ชำรุด ปิดไม่ได้">${escapeHtml(
+        appeal.reason || "",
+      )}</textarea>
+    </label>
+    <div class="field">
+      <span>แนบหลักฐาน (อย่างน้อย 1 รูป)</span>
+      <label class="file-picker">
+        <input id="appeal-files" type="file" accept="image/*" multiple />
+        <span class="btn btn-outline">เลือกรูปจากเครื่อง</span>
+      </label>
+      <p class="muted small">คำร้องอนุญาตให้แนบรูปจากเครื่องได้</p>
+    </div>
+    ${
+      files.length
+        ? `<div class="evidence-grid">${files
+            .map((src, index) => `<img src="${src}" alt="หลักฐาน ${index + 1}" />`)
+            .join("")}</div>`
+        : ""
+    }
+    <div class="actions">
+      <button class="btn btn-primary" data-action="submit-appeal">ส่งคำร้อง</button>
+      <button class="btn btn-ghost" data-action="back-detail">ยกเลิก</button>
+    </div>
+    <p class="muted small center">สถานะคำร้องจะเห็นได้เฉพาะผู้ดูแลระบบ</p>
+  `;
+}
+
+function renderAppealDone() {
+  const appeal = state.appeal || { room: state.detailRoom, offset: 0, violations: [] };
+  return `
+    ${topbar("ส่งคำร้องแล้ว", "back-detail")}
+    <div class="banner success">✓ ส่งคำร้องเรียบร้อย</div>
+    <div class="card">
+      <p class="muted small">เลขที่คำร้อง</p>
+      <div class="summary-room">${state.appealRef || "-"}</div>
+      <p>ห้อง ${appeal.room} · ${appeal.offset === 0 ? "วันนี้" : dayLabel(appeal.offset || 0)}</p>
+      <div class="chips">${(appeal.violations || [])
+        .map((id) => `<span class="violation-chip">${problemLabel(id)}</span>`)
+        .join("")}</div>
+    </div>
+    <p class="muted">ผู้ดูแลระบบจะตรวจสอบและอนุมัติผล สถานะคำร้องเห็นได้เฉพาะผู้ดูแลระบบ</p>
+    <div class="stack">
+      <button class="btn btn-primary" data-action="back-detail">กลับไปหน้าห้อง</button>
+      <button class="btn btn-outline" data-action="back-public">กลับไปหน้าอันดับ</button>
+    </div>
+  `;
+}
+
 
 function render() {
   const app = document.getElementById("app");
@@ -487,8 +787,20 @@ function render() {
     case "unavailable":
       html = renderUnavailable();
       break;
-    case "ranking":
-      html = renderRanking();
+    case "public":
+      html = renderPublic();
+      break;
+    case "roomDetail":
+      html = renderRoomDetail();
+      break;
+    case "evidence":
+      html = renderEvidence();
+      break;
+    case "appeal":
+      html = renderAppeal();
+      break;
+    case "appealDone":
+      html = renderAppealDone();
       break;
     default:
       html = renderLogin();
@@ -558,7 +870,7 @@ function roundRect(ctx, x, y, width, height, radius) {
   ctx.closePath();
 }
 
-function makePhoto(room, label) {
+function makePhoto(room, label, note) {
   const canvas = document.createElement("canvas");
   canvas.width = 720;
   canvas.height = 540;
@@ -602,7 +914,7 @@ function makePhoto(room, label) {
 
   ctx.fillStyle = "#5f6b78";
   ctx.font = '22px "Sarabun", sans-serif';
-  ctx.fillText(new Date().toLocaleString("th-TH"), 360, 372);
+  ctx.fillText(note || new Date().toLocaleString("th-TH"), 360, 372);
 
   ctx.fillStyle = "rgba(255,255,255,0.82)";
   ctx.font = '20px "Sarabun", sans-serif';
@@ -612,6 +924,21 @@ function makePhoto(room, label) {
 }
 
 document.addEventListener("submit", (event) => {
+  if (event.target.id === "room-search-form") {
+    event.preventDefault();
+    const input = document.getElementById("room-search");
+    const code = (input.value || "").trim();
+    if (!isValidRoomCode(code)) {
+      toast(code ? `ไม่พบห้อง ${code} กรุณาตรวจสอบรหัสห้อง` : "กรุณากรอกรหัสห้อง");
+      return;
+    }
+    state.detailRoom = code;
+    state.evidence = null;
+    state.screen = "roomDetail";
+    render();
+    return;
+  }
+
   if (event.target.id !== "login-form") return;
   event.preventDefault();
 
@@ -630,6 +957,25 @@ document.addEventListener("input", (event) => {
   if (event.target.id === "other-reason") {
     state.otherReason = event.target.value;
   }
+  if (event.target.id === "appeal-reason" && state.appeal) {
+    state.appeal.reason = event.target.value;
+  }
+});
+
+document.addEventListener("change", (event) => {
+  if (event.target.id !== "appeal-files" || !state.appeal) return;
+  const files = Array.from(event.target.files || []).slice(0, 3);
+  if (!files.length) return;
+
+  files.forEach((file) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string" || !state.appeal) return;
+      state.appeal.files = [...(state.appeal.files || []), reader.result];
+      render();
+    };
+    reader.readAsDataURL(file);
+  });
 });
 
 document.addEventListener("click", (event) => {
@@ -828,14 +1174,104 @@ document.addEventListener("click", (event) => {
       break;
     }
 
-    case "ranking":
-      go("ranking");
-      break;
-
-    case "ranking-tab":
-      state.rankingTab = target.dataset.tab;
+    case "public":
+      state.screen = "public";
       render();
       break;
+
+    case "back-login":
+      state.screen = state.building ? "buildings" : "login";
+      render();
+      break;
+
+    case "public-tab":
+      state.publicTab = target.dataset.tab;
+      render();
+      break;
+
+    case "public-building":
+      state.publicBuilding = target.dataset.building;
+      render();
+      break;
+
+    case "open-room": {
+      const code = target.dataset.room;
+      if (!isValidRoomCode(code)) break;
+      state.detailRoom = code;
+      state.evidence = null;
+      state.screen = "roomDetail";
+      render();
+      break;
+    }
+
+    case "back-public":
+      state.screen = "public";
+      state.evidence = null;
+      render();
+      break;
+
+    case "back-detail":
+      if (!state.detailRoom) {
+        state.screen = "public";
+        state.evidence = null;
+        render();
+        break;
+      }
+      state.evidence = null;
+      state.screen = "roomDetail";
+      render();
+      break;
+
+    case "view-evidence": {
+      const offset = Number(target.dataset.offset) || 0;
+      state.evidence = { room: state.detailRoom, offset, index: 0 };
+      state.screen = "evidence";
+      render();
+      break;
+    }
+
+    case "evidence-prev":
+    case "evidence-next": {
+      if (!state.evidence) break;
+      const evidence = state.evidence;
+      const violations =
+        evidence.offset === 0
+          ? todayRecord(evidence.room).violations
+          : demoViolations(evidence.room, evidence.offset);
+      const step = action === "evidence-prev" ? -1 : 1;
+      evidence.index = Math.min(Math.max((evidence.index || 0) + step, 0), violations.length - 1);
+      render();
+      break;
+    }
+
+    case "appeal": {
+      const offset = Number(target.dataset.offset) || 0;
+      const violations =
+        offset === 0 ? todayRecord(state.detailRoom).violations : demoViolations(state.detailRoom, offset);
+      if (!violations.length) break;
+      state.appeal = { room: state.detailRoom, offset, violations: [...violations], reason: "", files: [] };
+      state.appealRef = null;
+      state.screen = "appeal";
+      render();
+      break;
+    }
+
+    case "submit-appeal": {
+      const appeal = state.appeal;
+      if (!appeal) break;
+      if ((appeal.reason || "").trim().length < 10) {
+        toast("กรุณาอธิบายเหตุผลอย่างน้อย 10 ตัวอักษร");
+        break;
+      }
+      if (!(appeal.files || []).length) {
+        toast("กรุณาแนบรูปหลักฐานอย่างน้อย 1 รูป");
+        break;
+      }
+      state.appealRef = `AP-${String(Date.now()).slice(-6)}`;
+      state.screen = "appealDone";
+      render();
+      break;
+    }
 
     case "reset":
       if (window.confirm("ล้างข้อมูล prototype ทั้งหมดและเริ่มใหม่?")) {

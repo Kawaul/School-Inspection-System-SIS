@@ -37,10 +37,18 @@ function boot() {
     { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) },
   );
 
+  class FileReaderStub {
+    readAsDataURL(file) {
+      this.result = file.result;
+      if (typeof this.onload === "function") this.onload();
+    }
+  }
+
   const sandbox = {
     console,
     setTimeout,
     clearTimeout,
+    FileReader: FileReaderStub,
     localStorage: {
       getItem: (k) => (store.has(k) ? store.get(k) : null),
       setItem: (k, v) => store.set(k, String(v)),
@@ -82,10 +90,26 @@ function boot() {
     for (const fn of handlers.submit || []) fn({ target: { id: "login-form" }, preventDefault() {} });
   };
 
+  const searchRoom = (code) => {
+    getElement("room-search").value = code;
+    for (const fn of handlers.submit || []) fn({ target: { id: "room-search-form" }, preventDefault() {} });
+  };
+
+  const typeInto = (id, value) => {
+    for (const fn of handlers.input || []) fn({ target: { id, value } });
+  };
+
+  const attachFiles = (id, files) => {
+    for (const fn of handlers.change || []) fn({ target: { id, files } });
+  };
+
   return {
     app: getElement("app"),
     click,
     submitLogin,
+    searchRoom,
+    typeInto,
+    attachFiles,
     scrolled,
     confirmCalls,
     setConfirm: (value) => {
@@ -244,11 +268,63 @@ check("unavailable with custom reason requires text", () => {
   if (saved().rooms["3207"]?.status === "unavailable") throw new Error("saved empty custom reason");
 });
 
-check("ranking tabs render", () => {
+check("public ranking page opens without login", () => {
   ui.click("back-floorplan");
-  ui.click("ranking");
-  ui.click("ranking-tab", { tab: "term" });
+  ui.click("public");
+  if (!ui.app.innerHTML.includes("โหมดนักเรียน")) throw new Error("public header missing");
+  if (!ui.app.innerHTML.includes('class="ranking-btn"')) throw new Error("ranking rows missing");
+});
+
+check("public ranking tabs and building filter", () => {
+  ui.click("public-tab", { tab: "term" });
   if (!ui.app.innerHTML.includes("ภาคเรียน")) throw new Error("term tab missing");
+  ui.click("public-building", { building: "4" });
+  if (!ui.app.innerHTML.includes('data-building="4"')) throw new Error("building filter missing");
+  const codes = [...ui.app.innerHTML.matchAll(/rank-room">(\d{4})</g)].map((match) => match[1]);
+  if (!codes.length) throw new Error("no ranking rows for building 4");
+  if (!codes.every((code) => code.startsWith("4"))) {
+    throw new Error(`non-building-4 room in list: ${codes.join(",")}`);
+  }
+});
+
+check("public room detail shows stats and history", () => {
+  ui.click("open-room", { room: "3203" });
+  if (!ui.app.innerHTML.includes("3203 ·")) throw new Error("room detail title missing");
+  if (!ui.app.innerHTML.includes("ประวัติ 7 วัน")) throw new Error("history missing");
+  if (!ui.app.innerHTML.includes("อันดับ")) throw new Error("rank summary missing");
+});
+
+check("public evidence viewer shows photos", () => {
+  ui.click("view-evidence", { offset: "0" });
+  if (!ui.app.innerHTML.includes("หลักฐาน · 3203")) throw new Error("evidence screen missing");
+  if (!ui.app.innerHTML.includes('class="preview-img"')) throw new Error("evidence image missing");
+  ui.click("back-detail");
+  if (!ui.app.innerHTML.includes("ประวัติ 7 วัน")) throw new Error("did not return to room detail");
+});
+
+check("public room search validates the code", () => {
+  ui.click("back-public");
+  ui.searchRoom("9999");
+  if (!ui.app.innerHTML.includes("โหมดนักเรียน")) throw new Error("navigated on invalid code");
+  ui.searchRoom("4101");
+  if (!ui.app.innerHTML.includes("4101 ·")) throw new Error("valid search did not open room");
+});
+
+check("public appeal requires reason and evidence, then submits", () => {
+  ui.click("open-room", { room: "3203" });
+  ui.click("appeal", { offset: "0" });
+  if (!ui.app.innerHTML.includes("ยื่นคำร้องขอคืนคะแนน")) throw new Error("appeal form missing");
+
+  ui.click("submit-appeal");
+  if (!ui.app.innerHTML.includes("ยื่นคำร้องขอคืนคะแนน")) throw new Error("submitted empty appeal");
+
+  ui.typeInto("appeal-reason", "แอร์ชำรุด ปิดไม่ได้จริง ๆ");
+  ui.attachFiles("appeal-files", [{ result: "data:image/jpeg;base64,AAAA" }]);
+  if (!ui.app.innerHTML.includes('alt="หลักฐาน 1"')) throw new Error("attached file not previewed");
+
+  ui.click("submit-appeal");
+  if (!ui.app.innerHTML.includes("ส่งคำร้องเรียบร้อย")) throw new Error("appeal not submitted");
+  if (!ui.app.innerHTML.includes("AP-")) throw new Error("appeal reference missing");
 });
 
 check("no image data persisted to localStorage", () => {

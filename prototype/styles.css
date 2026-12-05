@@ -948,6 +948,13 @@ button.violation-chip {
   cursor: pointer;
 }
 
+.tie-link {
+  display: block;
+  margin: 4px 0 18px;
+  font-size: 17px;
+  text-align: left;
+}
+
 .field textarea {
   width: 100%;
   min-height: 140px;

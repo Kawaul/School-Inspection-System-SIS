@@ -302,6 +302,31 @@ check("public ranking tabs and building filter", () => {
   }
 });
 
+check("ranking uses shared ranks and lists extra tied rooms", () => {
+  ui.click("public-building", { building: "all" });
+  ui.click("public-tab", { tab: "week" });
+  const html = ui.app.innerHTML;
+  const badges = [...html.matchAll(/class="rank">(\d+)</g)].map((match) => Number(match[1]));
+  if (badges.length !== 10) throw new Error(`expected 10 rows, got ${badges.length}`);
+  if (badges[0] !== badges[9]) throw new Error(`top rows should share a rank, got ${badges.join(",")}`);
+
+  const link = html.match(/data-action="show-tied" data-score="(\d+)"/);
+  if (!link) throw new Error("tie link missing");
+  const score = link[1];
+  ui.click("show-tied", { score });
+  if (!ui.app.innerHTML.includes(`ห้องที่ได้ ${score} ครั้ง`)) throw new Error("tied screen missing");
+
+  const codes = [...ui.app.innerHTML.matchAll(/data-action="open-room" data-room="(\d{4})"/g)].map(
+    (match) => match[1],
+  );
+  if (codes.length <= 10) throw new Error(`expected more than 10 tied rooms, got ${codes.length}`);
+
+  ui.click("open-room", { room: codes[0] });
+  if (!ui.app.innerHTML.includes("อันดับ")) throw new Error("room detail missing");
+  if (!ui.app.innerHTML.includes("ร่วม")) throw new Error("shared rank label missing");
+  ui.click("back-public");
+});
+
 check("public room detail shows stats and history", () => {
   ui.click("open-room", { room: "3203" });
   if (!ui.app.innerHTML.includes("3203 ·")) throw new Error("room detail title missing");

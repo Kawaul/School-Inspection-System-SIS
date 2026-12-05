@@ -30,6 +30,7 @@ function defaultState() {
     otherReason: "",
     publicTab: "week",
     publicBuilding: "all",
+    tiedScore: null,
     detailRoom: null,
     evidence: null,
     appeal: null,
@@ -72,6 +73,7 @@ function normalizeState(value) {
     "finish",
     "unavailable",
     "public",
+    "tied",
     "roomDetail",
     "appealDone",
   ];
@@ -82,6 +84,7 @@ function normalizeState(value) {
   if (next.building && !BUILDINGS[next.building]) next.building = null;
   if (next.room && !allRooms(next.building).includes(next.room)) next.room = null;
   if (next.detailRoom && !isValidRoomCode(next.detailRoom)) next.detailRoom = null;
+  if (next.screen === "tied" && typeof next.tiedScore !== "number") next.screen = "public";
   if (["roomDetail", "appealDone"].includes(next.screen) && !next.detailRoom) {
     next.screen = "public";
   }
@@ -259,8 +262,28 @@ function rankingFor(period, building) {
     .sort((a, b) => a.score - b.score || a.code.localeCompare(b.code));
 }
 
-function rankOf(code, period) {
-  return rankingFor(period, "all").findIndex((item) => item.code === code) + 1;
+// Competition ranking: rooms with the same violation count share a rank and the
+// next rank skips (1, 1, 1, 4). Order inside a tie is by room code, which is for
+// display only and is not used to decide the rank.
+function rankedRooms(period, building) {
+  const rooms = rankingFor(period, building);
+  let lastScore = null;
+  let lastRank = 0;
+  return rooms.map((item, index) => {
+    if (item.score !== lastScore) {
+      lastRank = index + 1;
+      lastScore = item.score;
+    }
+    return { ...item, rank: lastRank };
+  });
+}
+
+function rankInfo(code, period) {
+  const ranked = rankedRooms(period, "all");
+  const item = ranked.find((room) => room.code === code);
+  if (!item) return { rank: 0, tied: false, score: 0 };
+  const tied = ranked.filter((room) => room.score === item.score).length > 1;
+  return { rank: item.rank, tied, score: item.score };
 }
 
 function isValidRoomCode(code) {
@@ -551,13 +574,14 @@ function renderUnavailable() {
 }
 
 function renderPublic() {
-  const list = rankingFor(state.publicTab, state.publicBuilding).slice(0, 10);
-  const rows = list
-    .map((item, index) => {
+  const ranked = rankedRooms(state.publicTab, state.publicBuilding);
+  const top = ranked.slice(0, 10);
+  const rows = top
+    .map((item) => {
       return `
         <li class="ranking-row">
           <button class="ranking-btn" data-action="open-room" data-room="${item.code}">
-            <span class="rank">${index + 1}</span>
+            <span class="rank">${item.rank}</span>
             <span class="rank-room">${item.code}</span>
             <span class="rank-count">${item.score} ครั้ง</span>
             <span class="rank-arrow" aria-hidden="true">›</span>
@@ -566,6 +590,11 @@ function renderPublic() {
       `;
     })
     .join("");
+
+  const cutoff = top.length ? top[top.length - 1] : null;
+  const shownAtCutoff = cutoff ? top.filter((item) => item.score === cutoff.score).length : 0;
+  const tiedAtCutoff = cutoff ? ranked.filter((item) => item.score === cutoff.score).length : 0;
+  const extraTied = Math.max(tiedAtCutoff - shownAtCutoff, 0);
 
   const todayIssues = Object.keys(state.rooms)
     .filter((code) => {
@@ -604,6 +633,13 @@ function renderPublic() {
     <p class="muted small">10 อันดับแรก · ห้องที่ผิดน้อยที่สุด</p>
     <ol class="ranking">${rows}</ol>
     ${
+      extraTied > 0
+        ? `<button class="link-btn tie-link" data-action="show-tied" data-score="${cutoff.score}">
+             มีอีก ${extraTied} ห้องที่ได้ ${cutoff.score} ครั้ง · ดูทั้งหมด
+           </button>`
+        : ""
+    }
+    ${
       todayIssues.length
         ? `<h2 class="section-title">ห้องที่มีปัญหาวันนี้</h2>
            <div class="chips">${todayIssues
@@ -612,6 +648,33 @@ function renderPublic() {
         : `<p class="muted small">วันนี้ยังไม่มีห้องที่มีปัญหา (หรือยังตรวจไม่เสร็จ)</p>`
     }
     <p class="muted center small">ข้อมูลตัวอย่างสำหรับทดสอบ UX · ตัวเลขยังไม่ใช่ของจริง</p>
+  `;
+}
+
+function renderTied() {
+  const ranked = rankedRooms(state.publicTab, state.publicBuilding);
+  const rooms = ranked.filter((item) => item.score === state.tiedScore);
+  const buildingLabel = state.publicBuilding === "all" ? "ทุกตึก" : `ตึก ${state.publicBuilding}`;
+  const rows = rooms
+    .map(
+      (item) => `
+        <li class="ranking-row">
+          <button class="ranking-btn" data-action="open-room" data-room="${item.code}">
+            <span class="rank">${item.rank}</span>
+            <span class="rank-room">${item.code}</span>
+            <span class="rank-count">${item.score} ครั้ง</span>
+            <span class="rank-arrow" aria-hidden="true">›</span>
+          </button>
+        </li>
+      `,
+    )
+    .join("");
+
+  return `
+    ${topbar(`ห้องที่ได้ ${state.tiedScore} ครั้ง`, "back-public")}
+    <p class="muted small">${PUBLIC_PERIODS[state.publicTab].label} · ${buildingLabel} · ${rooms.length} ห้อง</p>
+    <p class="muted small">อันดับเท่ากันเพราะจำนวนข้อผิดพลาดเท่ากัน · แตะห้องเพื่อดูรายละเอียด</p>
+    <ol class="ranking">${rows}</ol>
   `;
 }
 
@@ -674,10 +737,11 @@ function renderRoomDetail() {
     `);
   }
 
+  const rank = rankInfo(code, "week");
   return `
     ${topbar(`${code} · ${BUILDINGS[building].name} ชั้น ${floor}`, "back-public")}
     <div class="card detail-card">
-      <div class="detail-rank">อันดับ ${rankOf(code, "week")} สัปดาห์นี้</div>
+      <div class="detail-rank">อันดับ ${rank.rank}${rank.tied ? " ร่วม" : ""} สัปดาห์นี้</div>
       <div class="stat-grid">
         <div class="stat"><span class="stat-value">${scores.week}</span><span class="stat-label">สัปดาห์</span></div>
         <div class="stat"><span class="stat-value">${scores.month}</span><span class="stat-label">เดือน</span></div>
@@ -813,6 +877,9 @@ function render() {
       break;
     case "public":
       html = renderPublic();
+      break;
+    case "tied":
+      html = renderTied();
       break;
     case "roomDetail":
       html = renderRoomDetail();
@@ -1222,6 +1289,12 @@ document.addEventListener("click", (event) => {
 
     case "public-building":
       state.publicBuilding = target.dataset.building;
+      render();
+      break;
+
+    case "show-tied":
+      state.tiedScore = Number(target.dataset.score);
+      state.screen = "tied";
       render();
       break;
 

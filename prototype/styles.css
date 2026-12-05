@@ -281,6 +281,40 @@ p {
 /* Floor plan */
 .floor {
   margin-bottom: 26px;
+  scroll-margin-top: 150px;
+}
+
+.floor-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  gap: 6px;
+  margin: 18px -16px 20px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(244, 247, 251, 0.96);
+  backdrop-filter: blur(6px);
+  flex-wrap: wrap;
+}
+
+.floor-chip {
+  flex: 0 0 auto;
+  min-height: 48px;
+  padding: 6px 14px;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.floor-chip.active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
 }
 
 .floor-title {

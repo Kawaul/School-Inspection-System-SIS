@@ -11,6 +11,9 @@ const store = new Map();
 function boot() {
   const elements = new Map();
   const handlers = {};
+  const scrolled = [];
+  const confirmCalls = [];
+  let confirmValue = true;
 
   const makeElement = (id) => ({
     id,
@@ -19,6 +22,9 @@ function boot() {
     value: "",
     classList: { add() {}, remove() {} },
     dataset: {},
+    scrollIntoView() {
+      scrolled.push(id);
+    },
   });
 
   const getElement = (id) => {
@@ -40,7 +46,15 @@ function boot() {
       setItem: (k, v) => store.set(k, String(v)),
       removeItem: (k) => store.delete(k),
     },
-    window: { scrollTo() {}, confirm: () => true, setTimeout, clearTimeout },
+    window: {
+      scrollTo() {},
+      confirm: (message) => {
+        confirmCalls.push(message);
+        return confirmValue;
+      },
+      setTimeout,
+      clearTimeout,
+    },
     document: {
       getElementById: getElement,
       addEventListener: (type, fn) => {
@@ -68,7 +82,16 @@ function boot() {
     for (const fn of handlers.submit || []) fn({ target: { id: "login-form" }, preventDefault() {} });
   };
 
-  return { app: getElement("app"), click, submitLogin };
+  return {
+    app: getElement("app"),
+    click,
+    submitLogin,
+    scrolled,
+    confirmCalls,
+    setConfirm: (value) => {
+      confirmValue = value;
+    },
+  };
 }
 
 const checks = [];
@@ -95,11 +118,19 @@ check("login goes to buildings", () => {
   if (!ui.app.innerHTML.includes("ตึก 2")) throw new Error("buildings markup missing");
 });
 
-check("building 3 floor plan renders 54 rooms", () => {
+check("building 3 floor plan renders 54 rooms and 9 floor chips", () => {
   ui.click("select-building", { building: "3" });
   const count = roomCards(ui.app.innerHTML);
-  if (count !== 54) throw new Error(`expected 54, got ${count}`);
-  return `${count} rooms`;
+  const chips = (ui.app.innerHTML.match(/class="floor-chip/g) || []).length;
+  if (count !== 54) throw new Error(`expected 54 rooms, got ${count}`);
+  if (chips !== 9) throw new Error(`expected 9 chips, got ${chips}`);
+  return `${count} rooms · ${chips} chips`;
+});
+
+check("floor chip jumps to that floor", () => {
+  ui.scrolled.length = 0;
+  ui.click("jump-floor", { floor: "5" });
+  if (!ui.scrolled.includes("floor-5")) throw new Error("did not scroll to floor 5");
 });
 
 check("building 4 floor plan renders 36 rooms", () => {
@@ -139,29 +170,61 @@ check("delete problem and clear button visibility", () => {
   ui.click("select-problem", { problem: "fan" });
   ui.click("capture");
   ui.click("use-photo");
-  if (ui.app.innerHTML.includes('data-action="toggle-clear"')) {
+  if (ui.app.innerHTML.includes('data-action="mark-clear"')) {
     throw new Error("clear button visible while problems exist");
   }
   ui.click("remove-problem", { problem: "fan" });
   if (ui.app.innerHTML.includes("✓ 1 รูป")) throw new Error("problem not removed");
-  if (!ui.app.innerHTML.includes('data-action="toggle-clear"')) {
+  if (!ui.app.innerHTML.includes('data-action="mark-clear"')) {
     throw new Error("clear button missing after removal");
   }
+  ui.click("back-floorplan");
 });
 
-check("finish blocked without any problem", () => {
-  ui.click("select-room", { room: "3206" });
-  ui.click("finish-room");
-  if (ui.app.innerHTML.includes("ยืนยันเสร็จสิ้น")) throw new Error("finish screen opened with no data");
-});
-
-check("finish flow marks room done", () => {
+check("finish flow marks room done and keeps floor", () => {
+  ui.scrolled.length = 0;
   ui.click("select-room", { room: "3203" });
   ui.click("finish-room");
   if (!ui.app.innerHTML.includes("ยืนยันเสร็จสิ้น")) throw new Error("finish screen missing");
   if (!ui.app.innerHTML.includes("2 รูป")) throw new Error("summary missing photo count");
   ui.click("confirm-finish");
-  if (saved().rooms["3203"].status !== "done") throw new Error("status not done");
+  const room = saved().rooms["3203"];
+  if (room.status !== "done") throw new Error("status not done");
+  if (room.clear) throw new Error("problem room should not be clear");
+  if (!ui.scrolled.includes("floor-2")) throw new Error("did not return to floor 2");
+});
+
+check("clean room saves with one tap", () => {
+  ui.click("select-room", { room: "3206" });
+  ui.click("mark-clear");
+  const room = saved().rooms["3206"];
+  if (room.status !== "done" || !room.clear) throw new Error("clean room not saved");
+  if (!ui.app.innerHTML.includes("ตรวจแล้ว")) throw new Error("did not return to floor plan");
+});
+
+check("tapping a confirmed room asks before editing", () => {
+  ui.confirmCalls.length = 0;
+  ui.click("select-room", { room: "3206" });
+  if (!ui.confirmCalls.some((message) => message.includes("3206"))) {
+    throw new Error("no edit confirmation for 3206");
+  }
+  if (!ui.app.innerHTML.includes("กำลังแก้ไขห้องที่ยืนยันแล้ว")) throw new Error("editing banner missing");
+  ui.click("mark-clear");
+});
+
+check("leaving edit without saving restores the room", () => {
+  ui.click("select-room", { room: "3203" });
+  ui.click("remove-problem", { problem: "ac" });
+  if (ui.app.innerHTML.includes("✓ 2 รูป")) throw new Error("problem not removed in edit");
+
+  ui.setConfirm(false);
+  ui.click("back-floorplan");
+  if (!ui.app.innerHTML.includes("ห้องนี้มีปัญหาไหม")) throw new Error("left room despite cancelling");
+
+  ui.setConfirm(true);
+  ui.click("back-floorplan");
+  const room = saved().rooms["3203"];
+  if (room.problems.ac?.count !== 2) throw new Error("edit was not discarded");
 });
 
 check("unavailable flow", () => {
@@ -181,15 +244,8 @@ check("unavailable with custom reason requires text", () => {
   if (saved().rooms["3207"]?.status === "unavailable") throw new Error("saved empty custom reason");
 });
 
-check("clear room flow", () => {
-  ui.click("select-room", { room: "3205" });
-  ui.click("toggle-clear");
-  ui.click("finish-room");
-  ui.click("confirm-finish");
-  if (!saved().rooms["3205"].clear) throw new Error("clear flag missing");
-});
-
 check("ranking tabs render", () => {
+  ui.click("back-floorplan");
   ui.click("ranking");
   ui.click("ranking-tab", { tab: "term" });
   if (!ui.app.innerHTML.includes("ภาคเรียน")) throw new Error("term tab missing");

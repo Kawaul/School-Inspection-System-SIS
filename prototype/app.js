@@ -29,6 +29,9 @@ function defaultState() {
     unavailableReason: "",
     otherReason: "",
     rankingTab: "week",
+    editing: false,
+    editBackup: null,
+    focusFloor: null,
   };
 }
 
@@ -37,6 +40,9 @@ function normalizeState(value) {
   next.pendingPhoto = null;
   next.currentProblem = null;
   next.finishMode = null;
+  next.editing = false;
+  next.editBackup = null;
+  next.focusFloor = null;
 
   // "camera" and "preview" are transient: their in-memory state is not persisted,
   // so a reload returns to the room screen instead of crashing on a missing photo.
@@ -94,6 +100,11 @@ function saveState() {
 function go(screen) {
   state.screen = screen;
   render();
+}
+
+function finishEditing() {
+  state.editBackup = null;
+  state.editing = false;
 }
 
 function escapeHtml(value) {
@@ -216,7 +227,7 @@ function renderFloorplan() {
       `;
     }
     floors += `
-      <section class="floor">
+      <section class="floor" id="floor-${floor}" data-floor-section="${floor}">
         <h2 class="floor-title">ชั้น ${floor}</h2>
         <div class="room-grid ${cfg.roomsPerFloor === 4 ? "b4" : ""}">${rooms}</div>
       </section>
@@ -224,11 +235,20 @@ function renderFloorplan() {
   }
 
   const complete = stats.inspected === stats.total;
+  const nav = Array.from({ length: cfg.floors }, (_, index) => index + 1)
+    .map(
+      (floor) => `
+        <button class="floor-chip" data-action="jump-floor" data-floor="${floor}" aria-label="ไปชั้น ${floor}">ชั้น ${floor}</button>
+      `,
+    )
+    .join("");
+
   return `
     ${topbar(cfg.name, "back-buildings")}
     <div class="progress-row"><span>ตรวจแล้ว ${stats.inspected} / ${stats.total}</span><span>${percent}%</span></div>
     <div class="progress"><span style="width:${percent}%"></span></div>
     ${complete ? `<div class="banner success" style="margin-top:16px">🎉 ตรวจครบทุกห้องในตึกนี้แล้ว</div>` : ""}
+    <nav class="floor-nav" aria-label="เลือกชั้น">${nav}</nav>
     ${floors}
     <div class="legend">
       <span><i class="dot todo"></i>ยังไม่ตรวจ</span>
@@ -270,8 +290,19 @@ function renderRoom() {
     )
     .join("");
 
+  const primary = hasProblems
+    ? `<button class="btn btn-success" data-action="finish-room">เสร็จสิ้นการตรวจ (${found.length} ข้อ)</button>`
+    : `<button class="btn btn-primary" data-action="mark-clear">${
+        state.editing && room.clear ? "บันทึกและกลับ" : "ห้องนี้เรียบร้อย"
+      }</button>`;
+
   return `
     ${topbar(`${code} · ${BUILDINGS[building].name} ชั้น ${floor}`, "back-floorplan")}
+    ${
+      state.editing
+        ? `<div class="banner info">กำลังแก้ไขห้องที่ยืนยันแล้ว<br />การแก้ไขจะถูกบันทึกเมื่อกดปุ่มด้านล่าง</div>`
+        : ""
+    }
     <p class="lead">ห้องนี้มีปัญหาไหม?</p>
     ${room.clear ? `<div class="banner success">✓ ห้องนี้เรียบร้อย ไม่มีปัญหา</div>` : ""}
     ${
@@ -281,14 +312,7 @@ function renderRoom() {
     }
     <div class="stack">${rows}</div>
     <div class="actions">
-      ${
-        !room.clear && !hasProblems
-          ? `<button class="btn btn-primary" data-action="toggle-clear">ห้องนี้เรียบร้อย</button>`
-          : ""
-      }
-      <button class="btn ${room.clear || hasProblems ? "btn-success" : "btn-outline"}" data-action="finish-room">
-        เสร็จสิ้นการตรวจ${hasProblems ? ` (${found.length} ข้อ)` : ""}
-      </button>
+      ${primary}
       <button class="btn btn-ghost" data-action="unavailable">ตรวจไม่ได้</button>
     </div>
   `;
@@ -328,27 +352,23 @@ function renderFinish() {
   const photoCount = entries.reduce((sum, [, value]) => sum + (value.count || 0), 0);
 
   return `
-    ${topbar("ยืนยันเสร็จสิ้น", "back-room")}
+    ${topbar(state.editing ? "ยืนยันการแก้ไข" : "ยืนยันเสร็จสิ้น", "back-room")}
     <div class="card">
       <div class="summary-room">${state.room}</div>
-      ${
-        room.clear
-          ? `<p class="lead success-text">ห้องนี้ไม่มีปัญหา</p>`
-          : `
-            <p>พบปัญหา ${entries.length} ข้อ · ${photoCount} รูป</p>
-            <ul class="summary-list">
-              ${entries
-                .map(([id, value]) => {
-                  const problem = problemById(id) || { label: "ไม่ระบุปัญหา" };
-                  return `<li><span>${problem.label}</span><span>${value.count} รูป</span></li>`;
-                })
-                .join("")}
-            </ul>
-          `
-      }
+      <p>พบปัญหา ${entries.length} ข้อ · ${photoCount} รูป</p>
+      <ul class="summary-list">
+        ${entries
+          .map(([id, value]) => {
+            const problem = problemById(id) || { label: "ไม่ระบุปัญหา" };
+            return `<li><span>${problem.label}</span><span>${value.count} รูป</span></li>`;
+          })
+          .join("")}
+      </ul>
     </div>
     <div class="stack">
-      <button class="btn btn-success" data-action="confirm-finish">ยืนยันเสร็จสิ้น</button>
+      <button class="btn btn-success" data-action="confirm-finish">
+        ${state.editing ? "ยืนยันการแก้ไข" : "ยืนยันเสร็จสิ้น"}
+      </button>
       <button class="btn btn-outline" data-action="back-room">กลับไปแก้ไข</button>
     </div>
   `;
@@ -474,9 +494,50 @@ function render() {
       html = renderLogin();
   }
 
+  const focus = state.screen === "floorplan" ? state.focusFloor : null;
+  state.focusFloor = null;
+
   app.innerHTML = html;
   saveState();
-  window.scrollTo(0, 0);
+
+  if (focus) {
+    const section = document.getElementById(`floor-${focus}`);
+    if (section && typeof section.scrollIntoView === "function") {
+      section.scrollIntoView({ block: "start" });
+    }
+    markActiveFloor(focus);
+  } else {
+    window.scrollTo(0, 0);
+    if (state.screen === "floorplan") markActiveFloor(1);
+  }
+}
+
+function markActiveFloor(floor) {
+  if (typeof document.querySelectorAll !== "function") return;
+  document.querySelectorAll(".floor-chip").forEach((chip) => {
+    chip.classList.toggle("active", chip.dataset.floor === String(floor));
+  });
+}
+
+function updateFloorNav() {
+  if (typeof document.querySelectorAll !== "function") return;
+  const sections = document.querySelectorAll("[data-floor-section]");
+  if (!sections.length) return;
+  const nav = document.querySelector(".floor-nav");
+  if (!nav) return;
+
+  const navBottom = nav.getBoundingClientRect().bottom + 8;
+  let current = sections[0].dataset.floorSection;
+  sections.forEach((section) => {
+    if (section.getBoundingClientRect().top <= navBottom) {
+      current = section.dataset.floorSection;
+    }
+  });
+  markActiveFloor(current);
+}
+
+if (typeof window.addEventListener === "function") {
+  window.addEventListener("scroll", updateFloorNav, { passive: true });
 }
 
 function toast(message) {
@@ -584,12 +645,23 @@ document.addEventListener("click", (event) => {
       go("buildings");
       break;
 
-    case "back-floorplan":
+    case "back-floorplan": {
+      if (state.editBackup) {
+        const room = getRoom(state.room);
+        const changed = JSON.stringify(room) !== state.editBackup;
+        if (changed && !window.confirm("ยังไม่ได้บันทึกการแก้ไข ต้องการออกโดยไม่บันทึกหรือไม่?")) {
+          break;
+        }
+        state.rooms[state.room] = JSON.parse(state.editBackup);
+      }
+      state.focusFloor = state.room ? Number(state.room[1]) : null;
+      finishEditing();
       state.room = null;
       state.pendingPhoto = null;
       state.currentProblem = null;
       go("floorplan");
       break;
+    }
 
     case "back-room":
       state.pendingPhoto = null;
@@ -608,26 +680,42 @@ document.addEventListener("click", (event) => {
       go("floorplan");
       break;
 
-    case "select-room":
-      state.room = target.dataset.room;
-      getRoom(state.room);
+    case "select-room": {
+      const code = target.dataset.room;
+      const room = getRoom(code);
+      const alreadyConfirmed = room.status === "done" || room.status === "unavailable";
+      if (alreadyConfirmed && !window.confirm(`ต้องการแก้ไขห้อง ${code} หรือไม่?`)) break;
+
+      state.room = code;
+      state.editing = alreadyConfirmed;
+      state.editBackup = alreadyConfirmed ? JSON.stringify(room) : null;
       go("room");
       break;
+    }
 
-    case "toggle-clear": {
+    case "jump-floor": {
+      const floor = target.dataset.floor;
+      const section = document.getElementById(`floor-${floor}`);
+      if (section && typeof section.scrollIntoView === "function") {
+        section.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      markActiveFloor(floor);
+      break;
+    }
+
+    case "mark-clear": {
       const room = getRoom(state.room);
-      if (room.clear) {
-        room.clear = false;
-        render();
-        break;
-      }
-      const hasProblems = Object.values(room.problems).some((entry) => (entry.count || 0) > 0);
-      if (hasProblems && !window.confirm("ล้างปัญหาที่บันทึกไว้และทำเครื่องหมายว่าห้องนี้เรียบร้อย?")) {
-        break;
-      }
-      room.problems = {};
       room.clear = true;
+      room.problems = {};
+      room.status = "done";
+      room.reason = "";
+      const finishedRoom = state.room;
+      state.focusFloor = Number(finishedRoom[1]);
+      finishEditing();
+      state.room = null;
+      state.screen = "floorplan";
       render();
+      toast(`บันทึกห้อง ${finishedRoom} เรียบร้อยแล้ว`);
       break;
     }
 
@@ -674,18 +762,9 @@ document.addEventListener("click", (event) => {
 
     case "finish-room": {
       const room = getRoom(state.room);
-      if (room.clear) {
-        state.finishMode = "clear";
-        go("finish");
-        break;
-      }
-      const entries = Object.values(room.problems);
+      const entries = Object.entries(room.problems).filter(([, value]) => (value.count || 0) > 0);
       if (entries.length === 0) {
-        toast("เลือกปัญหาหรือกดห้องนี้เรียบร้อยก่อน");
-        break;
-      }
-      if (entries.some((entry) => (entry.count || 0) === 0)) {
-        toast("ทุกรายการต้องมีรูปก่อนเสร็จสิ้น");
+        toast("เลือกปัญหาก่อน หรือกดห้องนี้เรียบร้อย");
         break;
       }
       state.finishMode = "problems";
@@ -696,8 +775,11 @@ document.addEventListener("click", (event) => {
     case "confirm-finish": {
       const room = getRoom(state.room);
       room.status = "done";
-      room.clear = state.finishMode === "clear";
+      room.clear = false;
+      room.reason = "";
       const finishedRoom = state.room;
+      state.focusFloor = Number(finishedRoom[1]);
+      finishEditing();
       state.room = null;
       state.finishMode = null;
       state.screen = "floorplan";
@@ -734,6 +816,9 @@ document.addEventListener("click", (event) => {
       room.reason = reason;
       room.clear = false;
       room.problems = {};
+      const finishedRoom = state.room;
+      state.focusFloor = Number(finishedRoom[1]);
+      finishEditing();
       state.room = null;
       state.unavailableReason = "";
       state.otherReason = "";

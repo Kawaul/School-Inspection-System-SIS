@@ -295,6 +295,7 @@ check("public ranking tabs and building filter", () => {
   if (!ui.app.innerHTML.includes("ภาคเรียน")) throw new Error("term tab missing");
   ui.click("public-building", { building: "4" });
   if (!ui.app.innerHTML.includes('data-building="4"')) throw new Error("building filter missing");
+  if (!ui.app.innerHTML.includes("อันดับตึก 4")) throw new Error("building rank scope label missing");
   const codes = [...ui.app.innerHTML.matchAll(/rank-room">(\d{4})</g)].map((match) => match[1]);
   if (!codes.length) throw new Error("no ranking rows for building 4");
   if (!codes.every((code) => code.startsWith("4"))) {
@@ -330,8 +331,9 @@ check("ranking uses shared ranks and lists extra tied rooms", () => {
 check("public room detail shows stats and history", () => {
   ui.click("open-room", { room: "3203" });
   if (!ui.app.innerHTML.includes("3203 ·")) throw new Error("room detail title missing");
+  if (!ui.app.innerHTML.includes("· ตึก 3")) throw new Error("building rank missing");
+  if (!ui.app.innerHTML.includes("ทั้งโรงเรียน")) throw new Error("overall rank missing");
   if (!ui.app.innerHTML.includes("ประวัติ 7 วัน")) throw new Error("history missing");
-  if (!ui.app.innerHTML.includes("อันดับ")) throw new Error("rank summary missing");
 });
 
 check("public evidence viewer shows photos", () => {

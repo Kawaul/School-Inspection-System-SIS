@@ -278,12 +278,16 @@ function rankedRooms(period, building) {
   });
 }
 
-function rankInfo(code, period) {
-  const ranked = rankedRooms(period, "all");
+function rankInfo(code, period, building = "all") {
+  const ranked = rankedRooms(period, building);
   const item = ranked.find((room) => room.code === code);
   if (!item) return { rank: 0, tied: false, score: 0 };
   const tied = ranked.filter((room) => room.score === item.score).length > 1;
   return { rank: item.rank, tied, score: item.score };
+}
+
+function scopeLabel(building) {
+  return building === "all" ? "ทั้งโรงเรียน" : `ตึก ${building}`;
 }
 
 function isValidRoomCode(code) {
@@ -630,7 +634,7 @@ function renderPublic() {
     </form>
     <div class="tabs">${tabs}</div>
     <div class="filter-row">${buildings}</div>
-    <p class="muted small">10 อันดับแรก · ห้องที่ผิดน้อยที่สุด</p>
+    <p class="muted small">10 อันดับแรก · ${state.publicBuilding === "all" ? "อันดับทั้งโรงเรียน" : `อันดับตึก ${state.publicBuilding}`} · ห้องที่ผิดน้อยที่สุด</p>
     <ol class="ranking">${rows}</ol>
     ${
       extraTied > 0
@@ -654,7 +658,6 @@ function renderPublic() {
 function renderTied() {
   const ranked = rankedRooms(state.publicTab, state.publicBuilding);
   const rooms = ranked.filter((item) => item.score === state.tiedScore);
-  const buildingLabel = state.publicBuilding === "all" ? "ทุกตึก" : `ตึก ${state.publicBuilding}`;
   const rows = rooms
     .map(
       (item) => `
@@ -672,7 +675,7 @@ function renderTied() {
 
   return `
     ${topbar(`ห้องที่ได้ ${state.tiedScore} ครั้ง`, "back-public")}
-    <p class="muted small">${PUBLIC_PERIODS[state.publicTab].label} · ${buildingLabel} · ${rooms.length} ห้อง</p>
+    <p class="muted small">${PUBLIC_PERIODS[state.publicTab].label} · ${scopeLabel(state.publicBuilding)} · ${rooms.length} ห้อง</p>
     <p class="muted small">อันดับเท่ากันเพราะจำนวนข้อผิดพลาดเท่ากัน · แตะห้องเพื่อดูรายละเอียด</p>
     <ol class="ranking">${rows}</ol>
   `;
@@ -737,11 +740,13 @@ function renderRoomDetail() {
     `);
   }
 
-  const rank = rankInfo(code, "week");
+  const buildingRank = rankInfo(code, "week", building);
+  const overallRank = rankInfo(code, "week", "all");
   return `
     ${topbar(`${code} · ${BUILDINGS[building].name} ชั้น ${floor}`, "back-public")}
     <div class="card detail-card">
-      <div class="detail-rank">อันดับ ${rank.rank}${rank.tied ? " ร่วม" : ""} สัปดาห์นี้</div>
+      <div class="detail-rank">อันดับ ${buildingRank.rank}${buildingRank.tied ? " ร่วม" : ""} · ตึก ${building}</div>
+      <p class="muted small center">อันดับ ${overallRank.rank}${overallRank.tied ? " ร่วม" : ""} ทั้งโรงเรียน · สัปดาห์นี้</p>
       <div class="stat-grid">
         <div class="stat"><span class="stat-value">${scores.week}</span><span class="stat-label">สัปดาห์</span></div>
         <div class="stat"><span class="stat-value">${scores.month}</span><span class="stat-label">เดือน</span></div>

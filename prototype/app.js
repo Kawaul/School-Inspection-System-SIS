@@ -19,7 +19,7 @@ const STORAGE_KEY = "sris-prototype-v1";
 
 function defaultState() {
   return {
-    screen: "login",
+    screen: "welcome",
     building: null,
     room: null,
     rooms: {},
@@ -64,6 +64,7 @@ function normalizeState(value) {
   // "camera" and "preview" are transient: their in-memory state is not persisted,
   // so a reload returns to the room screen instead of crashing on a missing photo.
   const screens = [
+    "welcome",
     "login",
     "buildings",
     "floorplan",
@@ -75,7 +76,7 @@ function normalizeState(value) {
     "appealDone",
   ];
   if (!screens.includes(next.screen)) {
-    next.screen = next.building ? (next.room ? "room" : "floorplan") : "login";
+    next.screen = next.building ? (next.room ? "room" : "floorplan") : "welcome";
   }
 
   if (next.building && !BUILDINGS[next.building]) next.building = null;
@@ -278,8 +279,31 @@ function topbar(title, backAction) {
   `;
 }
 
+function renderWelcome() {
+  return `
+    <div class="login-hero">
+      <div class="logo">SRIS</div>
+      <h1>ระบบตรวจห้องเรียน</h1>
+      <p class="muted">เลือกสิ่งที่ต้องการทำ</p>
+    </div>
+    <div class="role-list">
+      <button class="role-card role-primary" data-action="go-login">
+        <span class="role-title">เข้าสู่ระบบ</span>
+        <span class="role-desc">สำหรับครูเวร · บันทึกผลการตรวจห้อง</span>
+      </button>
+      <button class="role-card" data-action="public">
+        <span class="role-title">ดูอันดับและสถิติ</span>
+        <span class="role-desc">สำหรับนักเรียน · ดูได้โดยไม่ต้องเข้าสู่ระบบ</span>
+      </button>
+    </div>
+    <p class="muted center small">นักเรียนไม่ต้องเข้าสู่ระบบ</p>
+    <p class="muted center small">Prototype · ข้อมูลตัวอย่าง</p>
+  `;
+}
+
 function renderLogin() {
   return `
+    ${topbar("เข้าสู่ระบบ", "back-welcome")}
     <div class="login-hero">
       <div class="logo">SRIS</div>
       <h1>ระบบตรวจห้องเรียน</h1>
@@ -297,9 +321,6 @@ function renderLogin() {
       <button class="btn btn-primary" type="submit">เข้าสู่ระบบ</button>
     </form>
     <p class="muted center small">Prototype: กรอกอะไรก็ได้</p>
-    <div class="actions">
-      <button class="btn btn-outline" data-action="public">ดูอันดับและสถิติ (สำหรับนักเรียน)</button>
-    </div>
   `;
 }
 
@@ -572,7 +593,7 @@ function renderPublic() {
     .join("");
 
   return `
-    ${topbar("สถิติและอันดับ", "back-login")}
+    ${topbar("สถิติและอันดับ", "back-welcome")}
     <p class="muted small">โหมดนักเรียน · ดูได้โดยไม่ต้องเข้าสู่ระบบ</p>
     <form id="room-search-form" class="search-row">
       <input id="room-search" inputmode="numeric" placeholder="ค้นหารหัสห้อง เช่น 3203" aria-label="ค้นหารหัสห้อง" />
@@ -763,6 +784,9 @@ function render() {
   let html = "";
 
   switch (state.screen) {
+    case "welcome":
+      html = renderWelcome();
+      break;
     case "login":
       html = renderLogin();
       break;
@@ -1179,8 +1203,15 @@ document.addEventListener("click", (event) => {
       render();
       break;
 
-    case "back-login":
-      state.screen = state.building ? "buildings" : "login";
+    case "welcome":
+    case "back-welcome":
+      state.screen = "welcome";
+      state.evidence = null;
+      render();
+      break;
+
+    case "go-login":
+      state.screen = "login";
       render();
       break;
 

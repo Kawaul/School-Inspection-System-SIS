@@ -252,6 +252,53 @@ p {
   line-height: 1.2;
 }
 
+/* Welcome / role selection */
+.role-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 8px 0 18px;
+}
+
+.role-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-height: 96px;
+  padding: 18px 20px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+
+.role-card:active {
+  transform: translateY(1px);
+}
+
+.role-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.role-title {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.role-desc {
+  font-size: 16px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
 .field {
   display: block;
   margin-bottom: 16px;

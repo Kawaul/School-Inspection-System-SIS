@@ -133,11 +133,26 @@ const roomCards = (html) => (html.match(/class="room-card/g) || []).length;
 
 let ui = boot();
 
-check("initial screen is login", () => {
-  if (!ui.app.innerHTML.includes("เข้าสู่ระบบ")) throw new Error("login markup missing");
+check("initial screen is role selection", () => {
+  if (!ui.app.innerHTML.includes("สำหรับครูเวร")) throw new Error("teacher role missing");
+  if (!ui.app.innerHTML.includes("สำหรับนักเรียน")) throw new Error("student role missing");
+});
+
+check("welcome opens the teacher login form", () => {
+  ui.click("go-login");
+  if (!ui.app.innerHTML.includes('id="login-form"')) throw new Error("login form missing");
+});
+
+check("welcome opens public ranking without login", () => {
+  ui.click("back-welcome");
+  ui.click("public");
+  if (!ui.app.innerHTML.includes("โหมดนักเรียน")) throw new Error("public screen missing");
+  ui.click("back-welcome");
+  if (!ui.app.innerHTML.includes("สำหรับนักเรียน")) throw new Error("did not return to welcome");
 });
 
 check("login goes to buildings", () => {
+  ui.click("go-login");
   ui.submitLogin("teacher", "1234");
   if (!ui.app.innerHTML.includes("ตึก 2")) throw new Error("buildings markup missing");
 });

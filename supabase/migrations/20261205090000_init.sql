@@ -141,7 +141,7 @@ create table public.appeals (
   id uuid primary key default gen_random_uuid(),
   reference text not null unique,
   room_code text not null references public.rooms (code),
-  inspection_id uuid not null references public.inspections (id),
+  inspection_id uuid not null references public.inspections (id) on delete cascade,
   reason text not null check (char_length(reason) between 10 and 2000),
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
   decided_by uuid references public.profiles (id),
@@ -405,6 +405,11 @@ create policy "rooms readable" on public.rooms
 
 create policy "calendar readable" on public.school_calendar
   for select to anon, authenticated using (true);
+
+create policy "calendar admin write" on public.school_calendar
+  for all to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
 
 -- โปรไฟล์: เจ้าของและ admin
 create policy "profile self or admin" on public.profiles

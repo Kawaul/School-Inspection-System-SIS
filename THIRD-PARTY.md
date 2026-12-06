@@ -18,12 +18,12 @@
 
 | แพ็กเกจ | เวอร์ชัน | สัญญาอนุญาต |
 |---|---|---|
-| typescript | 5.x | Apache-2.0 |
+| typescript | 5.9.3 | Apache-2.0 |
 | tailwindcss | 4.3.3 | MIT |
 | @tailwindcss/turbopack | 4.3.3 | MIT |
-| eslint | 10.x | MIT |
+| eslint | 10.16.0 | MIT |
 | eslint-config-next | 16.5.0 | MIT |
-| vitest | 3.2.4 | MIT |
+| vitest | 3.2.7 | MIT |
 | @types/node | 20.x | MIT |
 | @types/react | 19.x | MIT |
 | @types/react-dom | 19.x | MIT |

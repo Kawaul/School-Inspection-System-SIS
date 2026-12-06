@@ -12,8 +12,8 @@
 |---|---|
 | Phase 0 — Requirements | เสร็จ (ติดตามข้อค้างใน `missdata.md`) |
 | Phase 1 — UX / Prototype | เสร็จ (prototype คลิกได้ 28 เทสต์ผ่าน) |
-| Phase 2 — Foundation | โครงแอป + ฐานข้อมูล + login + หน้าอันดับ |
-| Phase 3 — Core inspection | ยังไม่เริ่ม |
+| Phase 2 — Foundation | เสร็จ (โครงแอป + ฐานข้อมูล + login + หน้าอันดับ) |
+| Phase 3 — Core inspection | เสร็จ (แผนผังห้อง, กล้องในระบบ, บันทึก/แก้ไขผลตรวจ, คิวอัปโหลดเมื่อเน็ตหลุด) |
 | Phase 4 — Ranking / public | หน้าอันดับ (อันดับร่วมแถวเดียว), รายละเอียดห้อง, ยื่นคำร้องขอคืนคะแนน |
 | Phase 5 — Admin / reports | ยังไม่เริ่ม |
 | Phase 6 — LINE notification | ยังไม่เริ่ม |
@@ -149,6 +149,8 @@ npm run dev
 - คะแนนเก็บใน `score_entries` เป็น ledger: อันดับ = ผลรวมคะแนนตามช่วงวันที่
 - อันดับใช้ "อันดับร่วม" (1, 1, 1, 4) และมี 2 ระดับ: ทั้งโรงเรียนและภายในตึก
 - รูปหลักฐานจะเก็บใน bucket แบบ private และแสดงผ่าน signed URL (Phase 3–4)
+- ผลการตรวจ 1 ห้องต่อ 1 วัน · **1 รูปหลักฐาน = 1 ข้อ** · แก้ไขได้เฉพาะวันเดียวกันและถูกบันทึกใน `inspection_audit`
+- รูปที่ลบออกจากการแก้ไขจะถูกลบออกจาก Storage ด้วย (ผ่าน service role ฝั่ง server)
 - `proxy.ts` ทำหน้าที่ต่ออายุ session แทน `middleware.ts` ของ Next.js รุ่นก่อน
 
 ## เอกสาร

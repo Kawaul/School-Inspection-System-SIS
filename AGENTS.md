@@ -1,5 +1,14 @@
 # AGENTS.md
 
+## License & Security Rules
+
+- Never copy code without checking its license.
+- Preserve copyright and attribution notices.
+- Never commit API keys, tokens, or credentials.
+- Never commit .env files.
+- Check third-party dependencies before adding them.
+- Do not introduce assets without verifying usage rights.
+
 # 1. Project Overview
 
 Project Name: School Inspection System
@@ -283,15 +292,21 @@ When completing a task, report:
 - การแจ้งซ่อมอุปกรณ์ (ไฟ แอร์ ฯลฯ)
 - การระบุตัวนักเรียนรายบุคคล
 
-## 11.10 Proposed Technical Decisions (Not Approved)
+## 11.10 Technical Decisions (Approved)
 
-- Frontend: Next.js + TypeScript + Tailwind CSS
-- Backend / Database / Auth: Supabase
+> อนุมัติโดยเจ้าของโปรเจกต์เมื่อ 2026-12-06
+
+- Frontend: Next.js 16 (App Router) + TypeScript + Tailwind CSS
+- Backend / Database / Auth / Storage: Supabase
 - Hosting: Vercel
-- LINE integration: Messaging API
-- Authentication method: username + password (รูปแบบการจัดเก็บยังไม่ตัดสิน)
+- LINE integration: Messaging API + LINE OA
+- Authentication: Supabase Auth ด้วย email + password ภายใน โดยผู้ใช้กรอก **username** และ server แปลงเป็นบัญชี Auth ที่ผูกไว้
+- ตารางเวลาแจ้งเตือน LINE: Supabase `pg_cron` + Edge Function (ตรวจทุก 5 นาที และกันส่งซ้ำด้วย `notification_log`)
+- คะแนน: เก็บเป็น ledger ในตาราง `score_entries`; อันดับ = ผลรวมคะแนนตามช่วงวันที่
+- รูปหลักฐาน: bucket private + signed URL อายุสั้น (public ยังดูได้ผ่านหน้าเว็บ)
+- ไลบรารีที่ใช้ต้องมีสัญญาอนุญาตชัดเจนและบันทึกใน `THIRD-PARTY.md`
 
-> ห้ามเริ่ม implementation จนกว่าเจ้าของโปรเจกต์จะอนุมัติ
+> ห้ามเริ่ม implementation ของ Phase ถัดไปโดยไม่มีการอนุมัติขอบเขต
 
 # 12. Domain Glossary
 
@@ -328,3 +343,23 @@ When completing a task, report:
 | 2026-12-05 | แตะห้องที่ยืนยันแล้วต้องยืนยันก่อนแก้ไข; ออกกลางทางโดยไม่บันทึกให้ทิ้งการแก้ไข |
 | 2026-12-05 | แผนผังหน้าเดียว + แถบเลือกชั้น 1–9 ค้างบนจอ; หลังบันทึกห้องกลับไปชั้นเดิม |
 | 2026-12-05 | เพิ่มหน้าแรกเลือกบทบาท (ครูเวร / นักเรียน) ก่อน login และระบุว่านักเรียนไม่ต้องเข้าสู่ระบบ |
+| 2026-12-06 | อนุมัติ stack: Next.js 16 + Supabase + Vercel; auth ด้วย username ผ่าน Supabase Auth; LINE cron ด้วย pg_cron + Edge Function |
+| 2026-12-06 | เริ่ม Phase 2: โครงแอปจริง, schema + seed 144 ห้อง, login, หน้าอันดับอ่านฐานข้อมูลจริง |
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

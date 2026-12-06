@@ -12,9 +12,9 @@
 |---|---|
 | Phase 0 — Requirements | เสร็จ (ติดตามข้อค้างใน `missdata.md`) |
 | Phase 1 — UX / Prototype | เสร็จ (prototype คลิกได้ 28 เทสต์ผ่าน) |
-| Phase 2 — Foundation | กำลังเตรียมเริ่ม |
+| Phase 2 — Foundation | โครงแอป + ฐานข้อมูล + login + หน้าอันดับ |
 | Phase 3 — Core inspection | ยังไม่เริ่ม |
-| Phase 4 — Ranking / public | ยังไม่เริ่ม |
+| Phase 4 — Ranking / public | ยังไม่เริ่ม (หน้าอันดับพื้นฐานมีแล้ว) |
 | Phase 5 — Admin / reports | ยังไม่เริ่ม |
 | Phase 6 — LINE notification | ยังไม่เริ่ม |
 | Phase 7 — Pilot / launch | ยังไม่เริ่ม |
@@ -22,35 +22,146 @@
 ## โครงสร้างโปรเจกต์
 
 ```
-AGENTS.md              ข้อกำหนดที่ยืนยันแล้ว + กติกาการทำงานของ agent
-missdata.md            คำถามที่ยังไม่ได้รับคำตอบ
+app/                   หน้าจอ Next.js (App Router)
+components/            UI ที่ใช้ซ้ำ
+lib/domain/            กติกาธุรกิจ: รหัสห้อง, คะแนน, อันดับ, ช่วงเวลา
+lib/data/              query ข้อมูลจาก Supabase
+lib/supabase/          client สำหรับ browser / server / service role
+supabase/migrations/   SQL schema
+supabase/seed.sql      ข้อมูล 3 ตึก 144 ห้อง
+tests/unit/            เทสต์ Vitest
+proxy.ts               ต่ออายุ session (Next.js 16)
+prototype/             prototype คลิกได้ (HTML/CSS/JS ไม่มี dependency)
 docs/ux/               user flow และ wireframe
 docs/architecture/     แผนสถาปัตยกรรมและ data model
-Architecture/          ไดอะแกรมสถาปัตยกรรม (Excalidraw)
-prototype/             prototype คลิกได้ (HTML/CSS/JS ไม่มี dependency)
 ```
 
-## เปิดดู prototype
+## สิ่งที่ต้องมี
 
-เปิด `prototype/index.html` ในเบราว์เซอร์ได้เลย ไม่ต้องติดตั้งอะไร
+- Node.js 20.9 ขึ้นไป (ทดสอบด้วย Node 24)
+- บัญชี Supabase (free tier พอสำหรับเริ่ม)
+- Git
 
-รัน smoke test:
+## วิธีรัน
+
+### 1. ติดตั้ง dependency
 
 ```bash
-node prototype/smoke-test.js
+npm install
 ```
 
-รายละเอียดขอบเขตของ prototype อยู่ใน `prototype/README.md`
+### 2. สร้างโปรเจกต์ Supabase
+
+1. เข้า https://supabase.com/dashboard แล้วสร้างโปรเจกต์ใหม่
+2. เลือก region ที่ใกล้ไทยที่สุด (Singapore)
+3. ไปที่ **Project Settings → API** แล้วจดค่า
+   - Project URL
+   - `anon` public key
+   - `service_role` secret key (ห้ามใส่ฝั่ง client)
+
+### 3. สร้างตาราง
+
+เปิด **SQL Editor** ใน Supabase แล้วรันตามลำดับ
+
+1. เนื้อหาไฟล์ `supabase/migrations/20261205090000_init.sql`
+2. เนื้อหาไฟล์ `supabase/seed.sql`
+
+หรือใช้ Supabase CLI ถ้าติดตั้งไว้แล้ว
+
+```bash
+supabase link --project-ref <project-ref>
+supabase db push
+```
+
+ตรวจว่ามี 144 ห้อง
+
+```sql
+select building_id, count(*) from public.rooms group by building_id order by building_id;
+-- 2 -> 54, 3 -> 54, 4 -> 36
+```
+
+### 4. ตั้งค่า environment
+
+```bash
+copy .env.example .env.local        # Windows
+cp .env.example .env.local          # macOS / Linux
+```
+
+เติมค่าใน `.env.local`
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+```
+
+> `.env.local` ถูก ignore ไม่ถูก commit ขึ้น Git
+
+### 5. สร้างบัญชีผู้ใช้คนแรก
+
+1. ไปที่ **Authentication → Users → Add user**
+2. ใส่อีเมลและรหัสผ่าน และเลือก **Auto Confirm User**
+3. ระบบจะสร้างแถวใน `public.profiles` ให้อัตโนมัติ โดย username มาจากส่วนหน้าของอีเมล
+4. ตั้งชื่อที่แสดงและสิทธิ์ผ่าน SQL Editor
+
+```sql
+update public.profiles
+set display_name = 'ครูสมชาย', role = 'admin', username = 'somchai'
+where username = 'somchai';  -- ตรวจ username จริงก่อน
+```
+
+ดูรายชื่อผู้ใช้
+
+```sql
+select id, username, display_name, role, is_active from public.profiles;
+```
+
+> ครูเวรใช้ `role = 'teacher'` (ค่าเริ่มต้น) และเข้าสู่ระบบด้วย **username** ไม่ใช่อีเมล
+
+### 6. รันเว็บ
+
+```bash
+npm run dev
+```
+
+เปิด http://localhost:3000
+
+- ปุ่ม "เข้าสู่ระบบ" → ใช้ username + รหัสผ่านที่สร้างไว้
+- ปุ่ม "ดูอันดับและสถิติ" → เปิดได้ทันที ไม่ต้อง login
+
+## คำสั่งที่ใช้บ่อย
+
+| คำสั่ง | ทำอะไร |
+|---|---|
+| `npm run dev` | รันเว็บโหมดพัฒนา (hot reload) |
+| `npm run build` | build สำหรับ production |
+| `npm start` | รันผลลัพธ์จาก build |
+| `npm run lint` | ตรวจ ESLint |
+| `npm run typecheck` | ตรวจ TypeScript |
+| `npm test` | รัน unit test |
+| `node prototype/smoke-test.js` | ทดสอบ prototype |
+
+## หมายเหตุทางเทคนิค
+
+- ทุกวันที่และเวลาอ้างอิง `Asia/Bangkok` ผ่านฟังก์ชัน `bkk_today()` และ `lib/domain/period.ts`
+- คะแนนเก็บใน `score_entries` เป็น ledger: อันดับ = ผลรวมคะแนนตามช่วงวันที่
+- อันดับใช้ "อันดับร่วม" (1, 1, 1, 4) และมี 2 ระดับ: ทั้งโรงเรียนและภายในตึก
+- รูปหลักฐานจะเก็บใน bucket แบบ private และแสดงผ่าน signed URL (Phase 3–4)
+- `proxy.ts` ทำหน้าที่ต่ออายุ session แทน `middleware.ts` ของ Next.js รุ่นก่อน
 
 ## เอกสาร
 
 - ข้อกำหนดที่ยืนยันแล้ว: `AGENTS.md` หัวข้อ 11
 - ลำดับหน้าจอและกติกา UX: `docs/ux/user-flow.md`
 - Wireframe: `docs/ux/wireframes.md`
-- แผน Phase 2 (โครงแอปจริง): `docs/architecture/phase2-foundation.md`
+- แผน Phase 2: `docs/architecture/phase2-foundation.md`
+- สัญญาอนุญาตของไลบรารีที่ใช้: `THIRD-PARTY.md`
 
-## เทคโนโลยีที่เสนอ (รออนุมัติ)
+## เทคโนโลยี
 
-Next.js + TypeScript + Tailwind CSS · Supabase (Postgres, Auth, Storage) · Vercel · LINE Messaging API
+Next.js 16 + TypeScript + Tailwind CSS · Supabase (Postgres, Auth, Storage) · Vercel · LINE Messaging API
 
-> ยังไม่เริ่มเขียนโค้ดแอปจริงจนกว่าเจ้าของโปรเจกต์จะอนุมัติ
+## License
+
+ยังไม่ได้เลือกสัญญาอนุญาตสำหรับโปรเจกต์ (รอเจ้าของโปรเจกต์ตัดสิน)

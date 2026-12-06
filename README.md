@@ -14,7 +14,7 @@
 | Phase 1 — UX / Prototype | เสร็จ (prototype คลิกได้ 28 เทสต์ผ่าน) |
 | Phase 2 — Foundation | โครงแอป + ฐานข้อมูล + login + หน้าอันดับ |
 | Phase 3 — Core inspection | ยังไม่เริ่ม |
-| Phase 4 — Ranking / public | ยังไม่เริ่ม (หน้าอันดับพื้นฐานมีแล้ว) |
+| Phase 4 — Ranking / public | หน้าอันดับ (อันดับร่วมแถวเดียว), รายละเอียดห้อง, ยื่นคำร้องขอคืนคะแนน |
 | Phase 5 — Admin / reports | ยังไม่เริ่ม |
 | Phase 6 — LINE notification | ยังไม่เริ่ม |
 | Phase 7 — Pilot / launch | ยังไม่เริ่ม |

@@ -346,6 +346,7 @@ When completing a task, report:
 | 2026-12-06 | อนุมัติ stack: Next.js 16 + Supabase + Vercel; auth ด้วย username ผ่าน Supabase Auth; LINE cron ด้วย pg_cron + Edge Function |
 | 2026-12-06 | เริ่ม Phase 2: โครงแอปจริง, schema + seed 144 ห้อง, login, หน้าอันดับอ่านฐานข้อมูลจริง |
 | 2026-12-06 | เปลี่ยนชื่อระบบจาก SRIS เป็น **SIS** (School Inspection System) ทุกไฟล์ |
+| 2026-12-06 | หน้าอันดับรวมห้องที่อันดับร่วมไว้แถวเดียวกัน + หน้ารวมห้องของอันดับนั้น + ยื่นคำร้องขอคืนคะแนนจากหน้าห้องได้ (แนบรูป, ภายใน 7 วัน) |
 
 <!-- BEGIN:nextjs-agent-rules -->
 

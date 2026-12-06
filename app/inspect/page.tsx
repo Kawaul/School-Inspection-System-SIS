@@ -67,7 +67,12 @@ export default async function InspectPage() {
           const done = rooms.filter((room) => Number(room.room_code[0]) === id).length;
 
           return (
-            <div className="card" key={id}>
+            <Link
+              className="card building-link"
+              key={id}
+              href={`/inspect/building/${id}`}
+              aria-label={`เข้าตึก ${id}`}
+            >
               <div className="filter-row" style={{ justifyContent: "space-between" }}>
                 <strong>{BUILDINGS[id].name}</strong>
                 <span className="muted small">
@@ -77,13 +82,16 @@ export default async function InspectPage() {
               <p className="muted small" style={{ marginTop: 4 }}>
                 {BUILDINGS[id].floors} ชั้น · {BUILDINGS[id].roomsPerFloor} ห้องต่อชั้น
               </p>
-            </div>
+              <p className="muted small" style={{ marginTop: 8, color: "var(--primary)", fontWeight: 700 }}>
+                แตะเพื่อเปิดแผนผัง ›
+              </p>
+            </Link>
           );
         })}
       </div>
 
       <div className="banner banner-info" style={{ marginTop: 18 }}>
-        หน้าแผนผังและบันทึกผลการตรวจจะเปิดใช้งานใน Phase 3
+        แตะตึกเพื่อเปิดแผนผังห้อง แล้วแตะห้องเพื่อบันทึกผลการตรวจ
       </div>
 
       <form action={signOut} style={{ marginTop: 14 }}>

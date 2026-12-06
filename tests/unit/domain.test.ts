@@ -15,6 +15,7 @@ import {
   roomCode,
   TOTAL_ROOMS,
 } from "@/lib/domain/rooms";
+import { isEvidencePath, roomStatusLabel } from "@/lib/domain/inspection";
 import {
   compareForAward,
   groupRanked,
@@ -117,6 +118,23 @@ describe("award tiebreakers", () => {
 
   it("falls back to room code so the result is stable", () => {
     expect(compareForAward({ ...base, roomCode: "3101" }, { ...base, roomCode: "3102" })).toBeLessThan(0);
+  });
+});
+
+describe("inspection status", () => {
+  it("labels every room state with text", () => {
+    expect(roomStatusLabel(null)).toBe("ยังไม่ตรวจ");
+    expect(roomStatusLabel({ status: "done", violationCount: 0 })).toBe("เสร็จสิ้น · เรียบร้อย");
+    expect(roomStatusLabel({ status: "done", violationCount: 3 })).toBe("เสร็จสิ้น · 3 ข้อ");
+    expect(roomStatusLabel({ status: "unavailable", violationCount: 0 })).toBe("ตรวจไม่ได้");
+  });
+
+  it("accepts evidence only for the same day and room", () => {
+    expect(isEvidencePath("2026-12-06/2503/a.jpg", "2026-12-06", "2503")).toBe(true);
+    expect(isEvidencePath("2026-12-05/2503/a.jpg", "2026-12-06", "2503")).toBe(false);
+    expect(isEvidencePath("2026-12-06/2504/a.jpg", "2026-12-06", "2503")).toBe(false);
+    expect(isEvidencePath("2026-12-06/2503/", "2026-12-06", "2503")).toBe(false);
+    expect(isEvidencePath("2026-12-06/2503/../2504/a.jpg", "2026-12-06", "2503")).toBe(false);
   });
 });
 

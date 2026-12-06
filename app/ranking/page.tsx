@@ -15,6 +15,7 @@ import {
   type Period,
 } from "@/lib/domain/period";
 import { BUILDING_IDS, isBuildingId, isValidRoomCode } from "@/lib/domain/rooms";
+import { createClient } from "@/lib/supabase/server";
 
 type SearchParams = Promise<{ period?: string; building?: string; q?: string }>;
 
@@ -44,6 +45,16 @@ export default async function RankingPage({ searchParams }: { searchParams: Sear
 
   const ranked = await fetchRanking(period, today);
   if (!ranked) return <SetupNotice />;
+
+  // ถ้าครูเวรล็อกอินอยู่ ปุ่มย้อนกลับต้องกลับหน้าครูเวร ไม่ใช่หน้าแรก
+  let isTeacher = false;
+  const supabase = await createClient();
+  if (supabase) {
+    const { data } = await supabase.auth.getUser();
+    isTeacher = Boolean(data.user);
+  }
+  const backHref = isTeacher ? "/inspect" : "/";
+  const backLabel = isTeacher ? "กลับหน้าครูเวร" : "กลับหน้าแรก";
 
   const query = (params.q ?? "").trim();
   if (query && isValidRoomCode(query)) redirect(`/room/${query}`);
@@ -75,13 +86,15 @@ export default async function RankingPage({ searchParams }: { searchParams: Sear
   return (
     <main className="shell">
       <div className="topbar">
-        <Link href="/" className="back" aria-label="ย้อนกลับ">
+        <Link href={backHref} className="back" aria-label={backLabel}>
           ‹
         </Link>
         <div className="topbar-title">สถิติและอันดับ</div>
       </div>
 
-      <p className="muted small">โหมดนักเรียน · ดูได้โดยไม่ต้องเข้าสู่ระบบ</p>
+      <p className="muted small">
+        {isTeacher ? "โหมดครูเวร · ดูได้โดยไม่ต้องเข้าสู่ระบบ" : "โหมดนักเรียน · ดูได้โดยไม่ต้องเข้าสู่ระบบ"}
+      </p>
 
       <form action="/ranking" method="get" className="search-row">
         <input type="hidden" name="period" value={period} />

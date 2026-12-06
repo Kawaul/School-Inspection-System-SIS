@@ -139,6 +139,7 @@ npm run dev
 | `npm start` | รันผลลัพธ์จาก build |
 | `npm run lint` | ตรวจ ESLint |
 | `npm run typecheck` | ตรวจ TypeScript |
+| `npm run check:env` | ตรวจการเชื่อมต่อ Supabase ใน `.env.local` |
 | `npm test` | รัน unit test |
 | `node prototype/smoke-test.js` | ทดสอบ prototype |
 

@@ -89,15 +89,11 @@ else {
 }
 
 if (url && anon) {
-  console.log("\n4) ทดสอบเรียก REST API ด้วย anon key");
+  console.log("\n4) ทดสอบอ่านข้อมูลด้วย publishable/anon key");
   try {
-    const response = await fetch(`${url}/rest/v1/`, {
-      headers: { apikey: anon, Authorization: `Bearer ${anon}` },
-    });
-    if (response.status === 200) ok("เชื่อมต่อ project ได้ (200)");
-    else if (response.status === 401) fail(`key ไม่ถูกต้องหรือถูกเพิกถอน (401)`);
-    else fail(`ได้สถานะ ${response.status}`);
-
+    // หมายเหตุ: ไม่ทดสอบที่ /rest/v1/ เฉย ๆ เพราะ endpoint นั้นตอบ 401
+    // "Secret API key required" เสมอสำหรับ key แบบ publishable/anon (เป็นเรื่องปกติ)
+    // จึงทดสอบที่ตารางจริงแทน
     const rooms = await fetch(`${url}/rest/v1/rooms?select=code&limit=1`, {
       headers: { apikey: anon, Authorization: `Bearer ${anon}` },
     });

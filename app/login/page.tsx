@@ -22,7 +22,7 @@ export default async function LoginPage() {
 
       <div className="login-hero">
         <div className="logo" aria-hidden="true">
-          SRIS
+          SIS
         </div>
         <h1>ระบบตรวจห้องเรียน</h1>
         <p className="muted">เข้าสู่ระบบสำหรับครูเวร</p>

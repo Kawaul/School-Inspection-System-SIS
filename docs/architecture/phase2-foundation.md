@@ -204,7 +204,7 @@ notification_log(
 
 Supabase Auth ใช้ email เป็นหลัก แต่ผู้ใช้กรอก username
 
-แนวทางที่เสนอ: เก็บ `username` ใน `profiles` และแปลงเป็น email ภายใน (`{username}@sris.local`) ที่ server ก่อนเรียก `signInWithPassword`
+แนวทางที่เสนอ: เก็บ `username` ใน `profiles` และแปลงเป็น email ภายใน (`{username}@sis.local`) ที่ server ก่อนเรียก `signInWithPassword`
 
 - ผู้ใช้เห็นและกรอกเฉพาะ username
 - ไม่ต้องเขียนระบบ hash รหัสผ่านเอง

@@ -5,7 +5,7 @@ export default function HomePage() {
     <main className="shell">
       <div className="login-hero">
         <div className="logo" aria-hidden="true">
-          SRIS
+          SIS
         </div>
         <h1>ระบบตรวจห้องเรียน</h1>
         <p className="muted">เลือกสิ่งที่ต้องการทำ</p>

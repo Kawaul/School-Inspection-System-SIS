@@ -1,4 +1,4 @@
--- SRIS initial schema
+-- SIS initial schema
 -- ทุกวันที่และเวลาอ้างอิงเขตเวลา Asia/Bangkok
 
 create extension if not exists pgcrypto;

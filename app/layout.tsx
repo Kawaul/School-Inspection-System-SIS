@@ -10,7 +10,7 @@ const sarabun = Sarabun({
 });
 
 export const metadata: Metadata = {
-  title: "SRIS · ระบบตรวจห้องเรียน",
+  title: "SIS · ระบบตรวจห้องเรียน",
   description:
     "ระบบตรวจห้องเรียนหลังเลิกเรียนสำหรับครูเวร พร้อมอันดับและสถิติห้องเรียนสำหรับนักเรียน",
 };

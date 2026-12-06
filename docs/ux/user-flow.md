@@ -1,4 +1,4 @@
-# SRIS — UX Flow (Phase 1)
+# SIS — UX Flow (Phase 1)
 
 สถานะ: Draft เพื่อรอรีวิว
 อัปเดต: 2026-12-05

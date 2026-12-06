@@ -1,4 +1,4 @@
-// Smoke test for the SRIS prototype. No browser required.
+// Smoke test for the SIS prototype. No browser required.
 // Run with: node prototype/smoke-test.js
 const fs = require("fs");
 const vm = require("vm");
@@ -128,7 +128,7 @@ function check(name, fn) {
   }
 }
 
-const saved = () => JSON.parse(store.get("sris-prototype-v1") || "{}");
+const saved = () => JSON.parse(store.get("sis-prototype-v1") || "{}");
 const roomCards = (html) => (html.match(/class="room-card/g) || []).length;
 
 let ui = boot();
@@ -370,7 +370,7 @@ check("public appeal requires reason and evidence, then submits", () => {
 });
 
 check("no image data persisted to localStorage", () => {
-  const raw = store.get("sris-prototype-v1");
+  const raw = store.get("sis-prototype-v1");
   if (raw.includes("data:image")) throw new Error("base64 image persisted");
   return `${Math.round(raw.length / 1024)} KB state`;
 });
@@ -380,7 +380,7 @@ check("reload while on camera screen recovers to room", () => {
   state.screen = "camera";
   state.building = 3;
   state.room = "3203";
-  store.set("sris-prototype-v1", JSON.stringify(state));
+  store.set("sis-prototype-v1", JSON.stringify(state));
 
   ui = boot();
   if (!ui.app.innerHTML.includes("ห้องนี้มีปัญหาไหม")) throw new Error("did not recover to room screen");
@@ -391,7 +391,7 @@ check("invalid persisted room falls back safely", () => {
   state.screen = "room";
   state.building = 3;
   state.room = "9999";
-  store.set("sris-prototype-v1", JSON.stringify(state));
+  store.set("sis-prototype-v1", JSON.stringify(state));
   ui = boot();
   if (ui.app.innerHTML.includes("9999")) throw new Error("invalid room rendered");
   if (!ui.app.innerHTML.includes("ชั้น 1")) throw new Error("did not fall back to floor plan");

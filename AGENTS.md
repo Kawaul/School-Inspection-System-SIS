@@ -345,6 +345,7 @@ When completing a task, report:
 | 2026-12-05 | เพิ่มหน้าแรกเลือกบทบาท (ครูเวร / นักเรียน) ก่อน login และระบุว่านักเรียนไม่ต้องเข้าสู่ระบบ |
 | 2026-12-06 | อนุมัติ stack: Next.js 16 + Supabase + Vercel; auth ด้วย username ผ่าน Supabase Auth; LINE cron ด้วย pg_cron + Edge Function |
 | 2026-12-06 | เริ่ม Phase 2: โครงแอปจริง, schema + seed 144 ห้อง, login, หน้าอันดับอ่านฐานข้อมูลจริง |
+| 2026-12-06 | เปลี่ยนชื่อระบบจาก SRIS เป็น **SIS** (School Inspection System) ทุกไฟล์ |
 
 <!-- BEGIN:nextjs-agent-rules -->
 

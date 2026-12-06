@@ -1,4 +1,4 @@
-# SRIS — School Room Inspection System
+# SIS — School Room Inspection System
 
 ระบบตรวจห้องเรียนหลังเลิกเรียน แทนการรายงานผ่านกลุ่ม LINE ด้วยเว็บแอปที่เก็บผลการตรวจ รูปหลักฐาน และอันดับห้องเรียนไว้ในที่เดียว
 

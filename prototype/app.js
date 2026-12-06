@@ -15,7 +15,7 @@ const PROBLEMS = [
 ];
 
 const UNAVAILABLE_REASONS = ["ห้องล็อก", "ไม่มีกุญแจ", "ห้องไม่เปิดใช้งาน", "อื่น ๆ"];
-const STORAGE_KEY = "sris-prototype-v1";
+const STORAGE_KEY = "sis-prototype-v1";
 
 function defaultState() {
   return {
@@ -309,7 +309,7 @@ function topbar(title, backAction) {
 function renderWelcome() {
   return `
     <div class="login-hero">
-      <div class="logo">SRIS</div>
+      <div class="logo">SIS</div>
       <h1>ระบบตรวจห้องเรียน</h1>
       <p class="muted">เลือกสิ่งที่ต้องการทำ</p>
     </div>
@@ -332,7 +332,7 @@ function renderLogin() {
   return `
     ${topbar("เข้าสู่ระบบ", "back-welcome")}
     <div class="login-hero">
-      <div class="logo">SRIS</div>
+      <div class="logo">SIS</div>
       <h1>ระบบตรวจห้องเรียน</h1>
       <p class="muted">เข้าสู่ระบบสำหรับครูเวร</p>
     </div>
@@ -1014,7 +1014,7 @@ function makePhoto(room, label, note) {
 
   ctx.fillStyle = "rgba(255,255,255,0.82)";
   ctx.font = '20px "Sarabun", sans-serif';
-  ctx.fillText("SRIS · PROTOTYPE", 360, 500);
+  ctx.fillText("SIS · PROTOTYPE", 360, 500);
 
   return canvas.toDataURL("image/jpeg", 0.82);
 }

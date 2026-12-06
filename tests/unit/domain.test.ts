@@ -15,7 +15,14 @@ import {
   roomCode,
   TOTAL_ROOMS,
 } from "@/lib/domain/rooms";
-import { compareForAward, isTied, rankOf, rankRooms, type ScoreRow } from "@/lib/domain/scoring";
+import {
+  compareForAward,
+  groupRanked,
+  isTied,
+  rankOf,
+  rankRooms,
+  type ScoreRow,
+} from "@/lib/domain/scoring";
 
 describe("rooms", () => {
   it("has the confirmed 144 rooms", () => {
@@ -73,6 +80,22 @@ describe("ranking", () => {
     const copy = [...rows];
     rankRooms(rows);
     expect(rows).toEqual(copy);
+  });
+
+  it("groups tied rooms into a single row", () => {
+    const groups = groupRanked(rankRooms(rows));
+    expect(groups.map((group) => [group.rank, group.points, group.rooms.length])).toEqual([
+      [1, 0, 3],
+      [4, 1, 1],
+      [5, 2, 2],
+    ]);
+    expect(groups[0].rooms.map((room) => room.room_code)).toEqual(["2101", "3101", "4101"]);
+  });
+
+  it("keeps a single room as its own group", () => {
+    const groups = groupRanked(rankRooms([{ room_code: "3203", building_id: 3, points: 4 }]));
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ rank: 1, points: 4 });
   });
 });
 

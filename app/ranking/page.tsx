@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { RankingList } from "@/components/ranking-list";
+import { RankingGroups } from "@/components/ranking-groups";
 import { SetupNotice } from "@/components/ui/setup-notice";
 import { fetchRanking, fetchTodayRooms } from "@/lib/data/public";
 import {
@@ -15,6 +15,7 @@ import {
   type Period,
 } from "@/lib/domain/period";
 import { BUILDING_IDS, isBuildingId, isValidRoomCode } from "@/lib/domain/rooms";
+import { groupRanked } from "@/lib/domain/scoring";
 import { createClient } from "@/lib/supabase/server";
 
 type SearchParams = Promise<{ period?: string; building?: string; q?: string }>;
@@ -63,11 +64,8 @@ export default async function RankingPage({ searchParams }: { searchParams: Sear
     ? ranked.filter((room) => room.building_id === Number(building))
     : ranked;
 
-  const top = scoped.slice(0, 10);
-  const cutoff = top.at(-1);
-  const shownAtCutoff = cutoff ? top.filter((room) => room.points === cutoff.points).length : 0;
-  const tiedTotal = cutoff ? scoped.filter((room) => room.points === cutoff.points).length : 0;
-  const extraTied = Math.max(tiedTotal - shownAtCutoff, 0);
+  // แสดง 10 อันดับแรก โดยห้องที่คะแนนเท่ากันอยู่ในแถวเดียวกัน
+  const groups = groupRanked(scoped).slice(0, 10);
 
   const todayRooms = await fetchTodayRooms(today);
   const problemMap = new Map<string, { room_code: string; violation_count: number }>();
@@ -152,17 +150,11 @@ export default async function RankingPage({ searchParams }: { searchParams: Sear
         10 อันดับแรก · {scopeTitle} · ห้องที่ผิดน้อยที่สุด
       </p>
       <p className="muted small">{rangeLabel(period, today)}</p>
+      <p className="muted small">
+        ห้องที่คะแนนเท่ากันอยู่ในแถวเดียวกัน · แตะรหัสห้องเพื่อดูสถิติและยื่นคำร้อง
+      </p>
 
-      <RankingList rooms={top} />
-
-      {extraTied > 0 && cutoff ? (
-        <Link
-          className="tie-link"
-          href={`/ranking/tied?period=${period}&building=${building}&points=${cutoff.points}`}
-        >
-          มีอีก {extraTied} ห้องที่ได้ {cutoff.points} ครั้ง · ดูทั้งหมด
-        </Link>
-      ) : null}
+      <RankingGroups groups={groups} period={period} building={building} />
 
       <h2 className="section-title">ห้องที่มีปัญหาวันนี้</h2>
       {problemRooms.length ? (

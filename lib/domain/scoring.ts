@@ -6,6 +6,14 @@ export type ScoreRow = {
 
 export type RankedRoom = ScoreRow & { rank: number };
 
+/** กลุ่มอันดับเดียวกัน — ห้องที่คะแนนเท่ากันจะอยู่แถวเดียวกัน */
+export type RankGroup = {
+  rank: number;
+  points: number;
+  rooms: RankedRoom[];
+};
+
+
 /**
  * อันดับร่วม (competition ranking): คะแนนเท่ากันได้อันดับเดียวกัน
  * และอันดับถัดไปข้ามไป เช่น 1, 1, 1, 4
@@ -40,6 +48,25 @@ export function isTied(ranked: RankedRoom[], code: string): boolean {
 
 export function roomsWithPoints(ranked: RankedRoom[], points: number): RankedRoom[] {
   return ranked.filter((room) => room.points === points);
+}
+
+/**
+ * รวมห้องที่คะแนนเท่ากันเป็นกลุ่มเดียว (อันดับร่วม)
+ * ต้องรับผลลัพธ์จาก rankRooms ซึ่งเรียงตามคะแนนแล้ว
+ */
+export function groupRanked(ranked: RankedRoom[]): RankGroup[] {
+  const groups: RankGroup[] = [];
+
+  for (const room of ranked) {
+    const last = groups.at(-1);
+    if (last && last.points === room.points) {
+      last.rooms.push(room);
+    } else {
+      groups.push({ rank: room.rank, points: room.points, rooms: [room] });
+    }
+  }
+
+  return groups;
 }
 
 /**

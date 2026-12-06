@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { RankingList } from "@/components/ranking-list";
 import { SetupNotice } from "@/components/ui/setup-notice";
 import { fetchRanking } from "@/lib/data/public";
 import { PERIODS, isPeriod, todayInBangkok, type Period } from "@/lib/domain/period";
@@ -25,6 +24,7 @@ export default async function TiedRoomsPage({ searchParams }: { searchParams: Se
     ? ranked.filter((room) => room.building_id === Number(building))
     : ranked;
   const rooms = scoped.filter((room) => room.points === points);
+  const rank = rooms[0]?.rank;
   const periodLabel = PERIODS.find((item) => item.id === period)?.label ?? "";
   const scopeLabel = isBuildingId(building) ? `ตึก ${building}` : "ทุกตึก";
 
@@ -38,17 +38,32 @@ export default async function TiedRoomsPage({ searchParams }: { searchParams: Se
         >
           ‹
         </Link>
-        <div className="topbar-title">ห้องที่ได้ {points} ครั้ง</div>
+        <div className="topbar-title">{rank ? `อันดับ ${rank} ร่วม` : "ไม่พบห้อง"}</div>
       </div>
 
       <p className="muted small">
-        {periodLabel} · {scopeLabel} · {rooms.length} ห้อง
+        {periodLabel} · {scopeLabel} · {rooms.length} ห้อง · {points} ครั้ง
       </p>
       <p className="muted small">
-        อันดับเท่ากันเพราะจำนวนข้อผิดพลาดเท่ากัน · แตะห้องเพื่อดูรายละเอียด
+        คะแนนเท่ากันจึงได้อันดับร่วม · แตะรหัสห้องเพื่อดูสถิติและยื่นคำร้องขอคืนคะแนน
       </p>
 
-      <RankingList rooms={rooms} />
+      {rooms.length ? (
+        <div className="room-grid">
+          {rooms.map((room) => (
+            <Link
+              key={room.room_code}
+              className="room-tile"
+              href={`/room/${room.room_code}`}
+              aria-label={`ห้อง ${room.room_code}`}
+            >
+              {room.room_code}
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <p className="muted small">ไม่พบห้องในอันดับนี้</p>
+      )}
     </main>
   );
 }

@@ -78,9 +78,10 @@ export type EvidenceRow = {
   room_code: string;
   inspection_date: string;
   type: string;
+  photo_path: string;
 };
 
-export async function fetchEvidenceTypes(
+export async function fetchEvidence(
   roomCode: string,
   from: string,
   to: string,
@@ -90,7 +91,7 @@ export async function fetchEvidenceTypes(
 
   const { data, error } = await supabase
     .from("violation_evidence")
-    .select("room_code, inspection_date, type")
+    .select("room_code, inspection_date, type, photo_path")
     .eq("room_code", roomCode)
     .gte("inspection_date", from)
     .lte("inspection_date", to)

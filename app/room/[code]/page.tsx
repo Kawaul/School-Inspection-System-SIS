@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SetupNotice } from "@/components/ui/setup-notice";
-import { fetchEvidenceTypes, fetchRanking, fetchRoomDays } from "@/lib/data/public";
+import { fetchEvidence, fetchRanking, fetchRoomDays } from "@/lib/data/public";
 import { checklistItem } from "@/lib/domain/checklist";
 import { addDays, thaiDate, todayInBangkok } from "@/lib/domain/period";
 import { BUILDINGS, parseRoomCode } from "@/lib/domain/rooms";
 import { isTied, rankOf, rankRooms } from "@/lib/domain/scoring";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 type RoomParams = Promise<{ code: string }>;
 
@@ -22,20 +23,33 @@ export default async function RoomPage({ params }: { params: RoomParams }) {
     fetchRanking("month", today),
     fetchRanking("term", today),
     fetchRoomDays(code, from, today),
-    fetchEvidenceTypes(code, from, today),
+    fetchEvidence(code, from, today),
   ]);
 
   if (!week || !month || !term) return <SetupNotice />;
+
+  // รูปหลักฐานอยู่ใน bucket private: สร้าง signed URL อายุสั้นให้หน้าเว็บสาธารณะใช้แสดง
+  const admin = createAdminClient();
+  const signed = new Map<string, string>();
+  if (admin && evidence?.length) {
+    const { data: urls } = await admin.storage
+      .from("evidence")
+      .createSignedUrls(evidence.map((item) => item.photo_path), 3600);
+
+    for (const item of urls ?? []) {
+      if (item.signedUrl && item.path) signed.set(item.path, item.signedUrl);
+    }
+  }
 
   const schoolRank = rankOf(week, code);
   const buildingRanked = rankRooms(week.filter((room) => room.building_id === parts.building));
   const buildingRank = rankOf(buildingRanked, code);
 
-  const typesByDate = new Map<string, string[]>();
+  const evidenceByDate = new Map<string, { type: string; url: string | null }[]>();
   for (const item of evidence ?? []) {
-    const list = typesByDate.get(item.inspection_date) ?? [];
-    list.push(item.type);
-    typesByDate.set(item.inspection_date, list);
+    const list = evidenceByDate.get(item.inspection_date) ?? [];
+    list.push({ type: item.type, url: signed.get(item.photo_path) ?? null });
+    evidenceByDate.set(item.inspection_date, list);
   }
 
   const daysByDate = new Map((days ?? []).map((day) => [day.inspection_date, day]));
@@ -108,7 +122,7 @@ export default async function RoomPage({ params }: { params: RoomParams }) {
       <div className="stack">
         {history.map((date) => {
           const record = daysByDate.get(date);
-          const types = typesByDate.get(date) ?? [];
+          const photos = evidenceByDate.get(date) ?? [];
           const isToday = date === today;
           const statusText = !record
             ? "ยังไม่ตรวจ"
@@ -135,13 +149,29 @@ export default async function RoomPage({ params }: { params: RoomParams }) {
                 <span style={{ color: statusColor, fontWeight: 800 }}>{statusText}</span>
               </div>
 
-              {types.length ? (
-                <div className="filter-row" style={{ marginTop: 10 }}>
-                  {types.map((type, index) => (
-                    <span key={`${type}-${index}`} className="chip" style={{ minHeight: 36, padding: "4px 12px", fontSize: 15 }}>
-                      {checklistItem(type)?.label ?? type}
-                    </span>
-                  ))}
+              {photos.length ? (
+                <div className="evidence-grid">
+                  {photos.map((photo, index) => {
+                    const label = checklistItem(photo.type)?.label ?? photo.type;
+                    return (
+                      <figure className="evidence-item" key={`${photo.type}-${index}`}>
+                        {photo.url ? (
+                          <a href={photo.url} target="_blank" rel="noreferrer">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              className="evidence-photo"
+                              src={photo.url}
+                              alt={`หลักฐาน ${label}`}
+                              loading="lazy"
+                            />
+                          </a>
+                        ) : (
+                          <div className="evidence-photo evidence-photo-empty">ไม่มีรูป</div>
+                        )}
+                        <figcaption className="small muted">{label}</figcaption>
+                      </figure>
+                    );
+                  })}
                 </div>
               ) : null}
             </div>

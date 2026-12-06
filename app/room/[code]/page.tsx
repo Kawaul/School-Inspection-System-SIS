@@ -149,8 +149,12 @@ export default async function RoomPage({ params }: { params: RoomParams }) {
         })}
       </div>
 
+      <Link className="btn btn-primary" href={`/room/${code}/appeal`} style={{ marginTop: 18 }}>
+        ยื่นคำร้องขอคืนคะแนน
+      </Link>
+
       <p className="site-footer">
-        คำร้องขอคืนคะแนนยื่นได้ภายใน 7 วันหลังการตรวจ (จะเปิดใช้งานในขั้นถัดไป)
+        ยื่นคำร้องได้ภายใน 7 วันหลังการตรวจ · สถานะคำร้องเห็นได้เฉพาะผู้ดูแลระบบ
       </p>
     </main>
   );

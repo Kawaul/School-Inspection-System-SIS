@@ -15,7 +15,7 @@ import {
   roomCode,
   TOTAL_ROOMS,
 } from "@/lib/domain/rooms";
-import { isEvidencePath, roomStatusLabel } from "@/lib/domain/inspection";
+import { isEvidencePath, roomStatusLabel, summarizeRoomDay } from "@/lib/domain/inspection";
 import { creditForInspection } from "@/lib/domain/appeals";
 import {
   buildCsv,
@@ -252,15 +252,15 @@ describe("reports", () => {
   });
 
   it("quotes CSV cells that Excel would break", () => {
-    expect(csvCell("����")).toBe("����");
-    expect(csvCell("��ͧ 2101, ��� 1")).toBe('"��ͧ 2101, ��� 1"');
-    expect(csvCell('�ٴ��� "��"')).toBe('"�ٴ��� ""��"""');
+    expect(csvCell("ปกติ")).toBe("ปกติ");
+    expect(csvCell("ห้อง 2101, ชั้น 1")).toBe('"ห้อง 2101, ชั้น 1"');
+    expect(csvCell('พูดว่า "ดี"')).toBe('"พูดว่า ""ดี"""');
   });
 
   it("adds a BOM and CRLF so Excel reads Thai correctly", () => {
-    const csv = buildCsv(["��ͧ", "��ṹ"], [["2101", 3]]);
+    const csv = buildCsv(["ห้อง", "คะแนน"], [["2101", 3]]);
     expect(csv.startsWith("\uFEFF")).toBe(true);
-    expect(csv).toContain("��ͧ,��ṹ\r\n2101,3\r\n");
+    expect(csv).toContain("ห้อง,คะแนน\r\n2101,3\r\n");
   });
 
   it("validates real date ranges up to one year", () => {
@@ -268,5 +268,57 @@ describe("reports", () => {
     expect(isValidDateRange("2026-12-31", "2026-12-01")).toBe(false);
     expect(isValidDateRange("2026-02-30", "2026-03-01")).toBe(false);
     expect(isValidDateRange("2026-01-01", "2027-06-01")).toBe(false);
+  });
+});
+
+describe("room day with refunded points", () => {
+  it("labels an un-inspected day", () => {
+    expect(summarizeRoomDay(null)).toMatchObject({
+      label: "ยังไม่ตรวจ",
+      tone: "info",
+      points: 0,
+      refunded: false,
+    });
+  });
+
+  it("labels a clean room and a room with problems", () => {
+    expect(summarizeRoomDay({ status: "done", violationCount: 0 }).label).toBe("เรียบร้อย");
+    expect(summarizeRoomDay({ status: "done", violationCount: 2 })).toMatchObject({
+      label: "พบ 2 ข้อ",
+      tone: "danger",
+      points: 2,
+    });
+  });
+
+  it("shows a fully refunded day as clean", () => {
+    expect(summarizeRoomDay({ status: "done", violationCount: 1 }, 1)).toEqual({
+      label: "เรียบร้อย",
+      tone: "success",
+      points: 0,
+      refunded: true,
+    });
+  });
+
+  it("subtracts a partial refund from the remaining points", () => {
+    const summary = summarizeRoomDay({ status: "done", violationCount: 2 }, 1);
+    expect(summary.label).toBe("พบ 1 ข้อ");
+    expect(summary.refunded).toBe(false);
+  });
+
+  it("keeps unavailable but marks the refund", () => {
+    expect(summarizeRoomDay({ status: "unavailable", violationCount: 0 })).toMatchObject({
+      label: "ตรวจไม่ได้",
+      points: 1,
+      refunded: false,
+    });
+    expect(summarizeRoomDay({ status: "unavailable", violationCount: 0 }, 1)).toMatchObject({
+      label: "ตรวจไม่ได้ · คืนคะแนนแล้ว",
+      points: 0,
+      refunded: true,
+    });
+  });
+
+  it("does not mark a clean room as refunded", () => {
+    expect(summarizeRoomDay({ status: "done", violationCount: 0 }, 1).refunded).toBe(false);
   });
 });

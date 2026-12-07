@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { loadLineSettings } from "@/lib/data/line";
 import { fetchTodayRooms } from "@/lib/data/public";
 import { thaiDate, todayInBangkok } from "@/lib/domain/period";
 import {
@@ -7,10 +8,12 @@ import {
   TOTAL_ROOMS,
   buildingRoomCount,
 } from "@/lib/domain/rooms";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function AdminHomePage() {
   const supabase = await createClient();
+  const admin = createAdminClient();
   const today = todayInBangkok();
 
   const rooms = (await fetchTodayRooms(today)) ?? [];
@@ -21,7 +24,7 @@ export default async function AdminHomePage() {
   const notInspected = TOTAL_ROOMS - inspected;
   const percent = Math.round((inspected / TOTAL_ROOMS) * 100);
 
-  const [pendingAppeals, activeTeachers, recentAppeals] = await Promise.all([
+  const [pendingAppeals, activeTeachers, recentAppeals, lineSnapshot] = await Promise.all([
     supabase
       ? supabase
           .from("appeals")
@@ -45,7 +48,16 @@ export default async function AdminHomePage() {
           .limit(5)
           .then((result) => result.data ?? [])
       : Promise.resolve([]),
+    admin ? loadLineSettings(admin) : Promise.resolve(null),
   ]);
+
+  const lineStatus = !lineSnapshot || !lineSnapshot.installed
+    ? "ยังไม่ติดตั้ง"
+    : !lineSnapshot.settings.enabled
+      ? "ปิดใช้งาน"
+      : lineSnapshot.settings.dryRun
+        ? "โหมดทดสอบ"
+        : "เปิดส่งจริง";
 
   return (
     <>
@@ -97,6 +109,31 @@ export default async function AdminHomePage() {
           </div>
           <p className="muted small" style={{ marginTop: 6 }}>
             เพิ่มบัญชี ตั้งรหัสผ่านใหม่ และปิดการใช้งาน
+          </p>
+        </Link>
+        <Link className="card building-link" href="/admin/calendar">
+          <div className="filter-row" style={{ justifyContent: "space-between" }}>
+            <strong>ปฏิทินและครูเวร</strong>
+            <span className="muted small">วันหยุด / รายชื่อครูเวร</span>
+          </div>
+          <p className="muted small" style={{ marginTop: 6 }}>
+            กำหนดวันเปิดเรียน วันหยุด และครูเวรประจำวันสำหรับการแจ้งเตือน
+          </p>
+        </Link>
+        <Link className="card building-link" href="/admin/notifications">
+          <div className="filter-row" style={{ justifyContent: "space-between" }}>
+            <strong>แจ้งเตือน LINE</strong>
+            <span
+              className={`chip${
+                lineStatus === "เปิดส่งจริง" ? " chip-active" : ""
+              }`}
+              style={{ minHeight: 36 }}
+            >
+              {lineStatus}
+            </span>
+          </div>
+          <p className="muted small" style={{ marginTop: 6 }}>
+            เปิด/ปิดการส่ง ตั้งเวลา และตรวจข้อความก่อนใช้งานจริง
           </p>
         </Link>
         <Link className="card building-link" href="/admin/reports">

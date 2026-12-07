@@ -616,8 +616,20 @@ describe("notification planning", () => {
     expect(plan.messages.map((item) => item.kind)).toEqual(["end_of_day"]);
   });
 
-  it("still records yesterday's missing rooms later in the day without spamming", () => {
+  it("sends the late confirmation for yesterday before 01:00", () => {
     const plan = makePlan({
+      date: "2026-12-06",
+      now: new Date("2026-12-07T00:30:00+07:00"),
+      isToday: false,
+      inspections: [done("2101", 0), done("2102", 0)],
+      completedKinds: new Set(["summary"]),
+      summaryWasIncomplete: true,
+    });
+    expect(plan.messages.map((item) => item.kind)).toEqual(["summary_late"]);
+    expect(plan.actions).toHaveLength(0);
+  });
+
+  it("still records yesterday's missing rooms later in the day without spamming", () => {    const plan = makePlan({
       date: "2026-12-06",
       now: new Date("2026-12-07T09:00:00+07:00"),
       isToday: false,

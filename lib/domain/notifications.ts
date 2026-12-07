@@ -305,6 +305,32 @@ export function planDay(input: PlanInput): DayPlan {
 
   // รอบเช้ามืด: ปิดยอดของเมื่อวานที่อาจพลาดไปตอนเที่ยงคืน
   if (!input.isToday) {
+    // ตรวจครบหลังส่งสรุปฉบับ "ยังไม่ครบ" ไปแล้ว แต่ระบบไม่ได้รันก่อนเที่ยงคืน
+    if (
+      settings.features.summary &&
+      minutes <= 59 &&
+      summary.complete &&
+      input.summaryWasIncomplete &&
+      !completed("summary_late")
+    ) {
+      messages.push({
+        kind: "summary_late",
+        target: "group",
+        text: buildSummaryText({
+          date: input.date,
+          summary,
+          complete: true,
+          late: true,
+          siteUrl: input.siteUrl,
+        }),
+        meta: {
+          complete: true,
+          inspected: summary.inspected,
+          problems: summary.problems,
+        },
+      });
+    }
+
     if (settings.features.endOfDay && !summary.complete && !completed("end_of_day")) {
       actions.push({ type: "finalize_day", date: input.date });
       // แจ้ง admin เฉพาะรอบก่อน 01:00 เพื่อไม่ให้มีข้อความย้อนหลังมากวนตอนสาย

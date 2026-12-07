@@ -16,6 +16,13 @@ import {
   TOTAL_ROOMS,
 } from "@/lib/domain/rooms";
 import { isEvidencePath, roomStatusLabel } from "@/lib/domain/inspection";
+import { creditForInspection } from "@/lib/domain/appeals";
+import {
+  buildCsv,
+  csvCell,
+  isValidDateRange,
+  summarizeReport,
+} from "@/lib/domain/reports";
 import {
   compareForAward,
   groupRanked,
@@ -164,5 +171,102 @@ describe("periods", () => {
     expect(todayInBangkok(new Date("2026-12-05T17:30:00Z"))).toBe("2026-12-06");
     expect(thaiDate("2026-12-05")).toBe("5 à¸˜.à¸„. 2569");
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+  });
+});
+
+describe("appeal credit", () => {
+  it("returns exactly the points charged for the inspection", () => {
+    expect(
+      creditForInspection({ status: "done", chargedPoints: 3, violationCount: 3 }),
+    ).toBe(3);
+    expect(
+      creditForInspection({ status: "unavailable", chargedPoints: 1, violationCount: 0 }),
+    ).toBe(1);
+  });
+
+  it("falls back to violations when the ledger row is missing", () => {
+    expect(creditForInspection({ status: "done", chargedPoints: null, violationCount: 2 })).toBe(2);
+    expect(
+      creditForInspection({ status: "unavailable", chargedPoints: null, violationCount: 0 }),
+    ).toBe(1);
+  });
+
+  it("never returns a negative credit", () => {
+    expect(creditForInspection({ status: "done", chargedPoints: -2, violationCount: 0 })).toBe(0);
+  });
+});
+
+describe("reports", () => {
+  const rooms = [
+    { code: "2101", building: 2, floor: 1 },
+    { code: "2102", building: 2, floor: 1 },
+    { code: "3101", building: 3, floor: 1 },
+  ];
+  const inspections = [
+    { id: "i1", room_code: "2101", status: "done" as const },
+    { id: "i2", room_code: "2102", status: "unavailable" as const },
+  ];
+  const violations = [
+    { inspection_id: "i1", type: "floor" },
+    { inspection_id: "i1", type: "ac" },
+  ];
+  const scores = [
+    { room_code: "2101", points: 2 },
+    { room_code: "2102", points: 1 },
+    { room_code: "2101", points: -1 },
+  ];
+
+  it("summarizes rooms, buildings, types, and totals", () => {
+    const summary = summarizeReport({ rooms, inspections, violations, scores });
+
+    expect(summary.rooms).toHaveLength(3);
+    expect(summary.rooms.find((row) => row.code === "2101")).toMatchObject({
+      inspections: 1,
+      violations: 2,
+      points: 1,
+    });
+    expect(summary.buildings.find((row) => row.building === 2)).toMatchObject({
+      inspections: 2,
+      violations: 2,
+      unavailable: 1,
+      points: 2,
+    });
+    expect(summary.types).toEqual([
+      { type: "ac", count: 1 },
+      { type: "floor", count: 1 },
+    ]);
+    expect(summary.totals).toMatchObject({
+      inspections: 2,
+      violations: 2,
+      unavailable: 1,
+      points: 2,
+      roomsInspected: 2,
+      roomsWithProblems: 1,
+    });
+  });
+
+  it("includes rooms without activity at zero", () => {
+    const summary = summarizeReport({ rooms, inspections: [], violations: [], scores: [] });
+    expect(summary.rooms).toHaveLength(3);
+    expect(summary.totals.roomsInspected).toBe(0);
+  });
+
+  it("quotes CSV cells that Excel would break", () => {
+    expect(csvCell("»¡µÔ")).toBe("»¡µÔ");
+    expect(csvCell("ËéÍ§ 2101, ªÑé¹ 1")).toBe('"ËéÍ§ 2101, ªÑé¹ 1"');
+    expect(csvCell('¾Ù´ÇèÒ "´Õ"')).toBe('"¾Ù´ÇèÒ ""´Õ"""');
+  });
+
+  it("adds a BOM and CRLF so Excel reads Thai correctly", () => {
+    const csv = buildCsv(["ËéÍ§", "¤Ðá¹¹"], [["2101", 3]]);
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    expect(csv).toContain("ËéÍ§,¤Ðá¹¹\r\n2101,3\r\n");
+  });
+
+  it("validates real date ranges up to one year", () => {
+    expect(isValidDateRange("2026-12-01", "2026-12-31")).toBe(true);
+    expect(isValidDateRange("2026-12-31", "2026-12-01")).toBe(false);
+    expect(isValidDateRange("2026-02-30", "2026-03-01")).toBe(false);
+    expect(isValidDateRange("2026-01-01", "2027-06-01")).toBe(false);
   });
 });

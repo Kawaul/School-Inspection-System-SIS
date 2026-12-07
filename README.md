@@ -14,8 +14,8 @@
 | Phase 1 — UX / Prototype | เสร็จ (prototype คลิกได้ 28 เทสต์ผ่าน) |
 | Phase 2 — Foundation | เสร็จ (โครงแอป + ฐานข้อมูล + login + หน้าอันดับ) |
 | Phase 3 — Core inspection | เสร็จ (แผนผังห้อง, กล้องในระบบ, บันทึก/แก้ไขผลตรวจ, คิวอัปโหลดเมื่อเน็ตหลุด) |
-| Phase 4 — Ranking / public | หน้าอันดับ (อันดับร่วมแถวเดียว), รายละเอียดห้อง, ยื่นคำร้องขอคืนคะแนน |
-| Phase 5 — Admin / reports | ยังไม่เริ่ม |
+| Phase 4 — Ranking / public | เสร็จ (หน้าอันดับอันดับร่วม, รายละเอียดห้อง, รูปหลักฐาน, ยื่นคำร้องขอคืนคะแนน) |
+| Phase 5 — Admin / reports | เสร็จ (ภาพรวม, อนุมัติคำร้อง+คืนคะแนน, บัญชีครู, รายงาน CSV/พิมพ์ PDF) |
 | Phase 6 — LINE notification | ยังไม่เริ่ม |
 | Phase 7 — Pilot / launch | ยังไม่เริ่ม |
 
@@ -151,6 +151,10 @@ npm run dev
 - รูปหลักฐานจะเก็บใน bucket แบบ private และแสดงผ่าน signed URL (Phase 3–4)
 - ผลการตรวจ 1 ห้องต่อ 1 วัน · **1 รูปหลักฐาน = 1 ข้อ** · แก้ไขได้เฉพาะวันเดียวกันและถูกบันทึกใน `inspection_audit`
 - รูปที่ลบออกจากการแก้ไขจะถูกลบออกจาก Storage ด้วย (ผ่าน service role ฝั่ง server)
+- คำร้องที่อนุมัติแล้วจะสร้างรายการ `score_entries` source `appeal_credit` เป็นค่าลบเท่ากับคะแนนที่ถูกหักจริง (คืนได้ครั้งเดียวต่อคำร้อง)
+- บัญชีที่ปิดใช้งานจะถูก ban ใน Supabase Auth ด้วย เพื่อห้ามล็อกอินใหม่และตัดการต่ออายุ session (access token เดิมอาจใช้ได้จนหมดอายุ)
+- หน้า admin อยู่ที่ `/admin` (ภาพรวม), `/admin/appeals`, `/admin/users`, `/admin/reports` — ต้องเป็น `role = 'admin'`
+- รายงานดาวน์โหลดเป็น CSV UTF-8 (BOM) เปิดใน Excel ได้ และพิมพ์/บันทึก PDF จากหน้าเว็บได้
 - `proxy.ts` ทำหน้าที่ต่ออายุ session แทน `middleware.ts` ของ Next.js รุ่นก่อน
 
 ## เอกสาร
@@ -159,6 +163,7 @@ npm run dev
 - ลำดับหน้าจอและกติกา UX: `docs/ux/user-flow.md`
 - Wireframe: `docs/ux/wireframes.md`
 - แผน Phase 2: `docs/architecture/phase2-foundation.md`
+- แผน Phase 5: `docs/architecture/phase5-admin.md`
 - สัญญาอนุญาตของไลบรารีที่ใช้: `THIRD-PARTY.md`
 
 ## เทคโนโลยี

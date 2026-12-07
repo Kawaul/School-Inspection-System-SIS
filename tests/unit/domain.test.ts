@@ -31,6 +31,26 @@ import {
   rankRooms,
   type ScoreRow,
 } from "@/lib/domain/scoring";
+import {
+  defaultLineSettings,
+  isLineConfigured,
+  isTimeString,
+  maskSecret,
+  minutesFromTime,
+  normalizeLineSettings,
+} from "@/lib/domain/line-settings";
+import {
+  bangkokMinutes,
+  clampLineText,
+  formatProblemList,
+  isSchoolDay,
+  planDay,
+  summarizeInspections,
+  weekdayOf,
+  type CalendarDay,
+  type DayInspection,
+  type PlanInput,
+} from "@/lib/domain/notifications";
 
 describe("rooms", () => {
   it("has the confirmed 144 rooms", () => {
@@ -320,5 +340,297 @@ describe("room day with refunded points", () => {
 
   it("does not mark a clean room as refunded", () => {
     expect(summarizeRoomDay({ status: "done", violationCount: 0 }, 1).refunded).toBe(false);
+  });
+});
+
+describe("line settings", () => {
+  it("starts disabled and in dry run so nothing is sent by accident", () => {
+    const settings = defaultLineSettings();
+    expect(settings.enabled).toBe(false);
+    expect(settings.dryRun).toBe(true);
+    expect(isLineConfigured(settings)).toBe(false);
+  });
+
+  it("keeps valid values and repairs damaged fields", () => {
+    const settings = normalizeLineSettings({
+      enabled: true,
+      dryRun: false,
+      groupTargetId: "C1234567890",
+      features: { summary: false },
+      times: { summary: "25:00", summaryGrace: "17:30" },
+    });
+
+    expect(settings.enabled).toBe(true);
+    expect(settings.dryRun).toBe(false);
+    expect(settings.groupTargetId).toBe("C1234567890");
+    expect(settings.features.summary).toBe(false);
+    expect(settings.features.dutyReminder).toBe(true);
+    // เวลาเสียหายกลับไปใช้ค่าเริ่มต้น ไม่ทำให้ทั้งก้อนพัง
+    expect(settings.times.summary).toBe("17:00");
+    expect(settings.times.summaryGrace).toBe("17:30");
+  });
+
+  it("falls back to defaults for garbage input", () => {
+    expect(normalizeLineSettings("nope")).toEqual(defaultLineSettings());
+    expect(normalizeLineSettings(null)).toEqual(defaultLineSettings());
+  });
+
+  it("validates and converts time strings", () => {
+    expect(isTimeString("00:00")).toBe(true);
+    expect(isTimeString("23:59")).toBe(true);
+    expect(isTimeString("24:00")).toBe(false);
+    expect(isTimeString("7:30")).toBe(false);
+    expect(minutesFromTime("17:30")).toBe(1050);
+  });
+
+  it("masks secrets without leaking them", () => {
+    expect(maskSecret("")).toBe("");
+    expect(maskSecret("abcd")).toBe("••••");
+    expect(maskSecret("abcdefghijklmnop")).toBe("••••mnop");
+    expect(maskSecret("abcdefghijklmnop")).not.toContain("abcdefghijkl");
+  });
+});
+
+describe("school day rules", () => {
+  it("treats Monday to Friday as school days when the calendar is empty", () => {
+    expect(weekdayOf("2026-12-07")).toBe(1);
+    expect(isSchoolDay(null, "2026-12-07")).toBe(true);
+    expect(isSchoolDay(null, "2026-12-12")).toBe(false); // เสาร์
+    expect(isSchoolDay(null, "2026-12-13")).toBe(false); // อาทิตย์
+  });
+
+  it("lets the calendar override the weekday in both directions", () => {
+    const holiday: CalendarDay = {
+      date: "2026-12-07",
+      kind: "holiday",
+      note: null,
+      is_auto: false,
+    };
+    const makeUpDay: CalendarDay = {
+      date: "2026-12-12",
+      kind: "school",
+      note: "เรียนชดเชย",
+      is_auto: false,
+    };
+
+    expect(isSchoolDay(holiday, "2026-12-07")).toBe(false);
+    expect(isSchoolDay(makeUpDay, "2026-12-12")).toBe(true);
+  });
+});
+
+describe("notification planning", () => {
+  const PLAN_DATE = "2026-12-07";
+
+  function at(time: string): Date {
+    return new Date(`${PLAN_DATE}T${time}:00+07:00`);
+  }
+
+  function makePlan(overrides: Partial<PlanInput> = {}) {
+    return planDay({
+      date: PLAN_DATE,
+      now: at("17:00"),
+      isToday: true,
+      schoolDay: true,
+      settings: defaultLineSettings(),
+      calendar: null,
+      inspections: [],
+      totalRooms: 2,
+      completedKinds: new Set<string>(),
+      summaryWasIncomplete: false,
+      dutyTeachers: [],
+      siteUrl: "https://sis.test",
+      ...overrides,
+    });
+  }
+
+  const done = (room: string, violations: number): DayInspection => ({
+    room_code: room,
+    status: "done",
+    violation_count: violations,
+  });
+
+  it("reads Bangkok minutes from a date", () => {
+    expect(bangkokMinutes(at("07:30"))).toBe(450);
+    expect(bangkokMinutes(at("17:30"))).toBe(1050);
+  });
+
+  it("counts inspected, missing, problems and unavailable rooms", () => {
+    const summary = summarizeInspections(
+      [
+        done("2101", 2),
+        done("3101", 0),
+        { room_code: "4101", status: "unavailable", violation_count: 0 },
+      ],
+      5,
+    );
+
+    expect(summary.inspected).toBe(3);
+    expect(summary.missing).toBe(2);
+    expect(summary.problems).toBe(1);
+    expect(summary.violations).toBe(3);
+    expect(summary.unavailable).toBe(1);
+    expect(summary.complete).toBe(false);
+    expect(summary.problemRooms.map((room) => room.room_code)).toEqual(["2101"]);
+  });
+
+  it("marks the day complete only when every room is inspected", () => {
+    expect(summarizeInspections([done("2101", 0), done("2102", 0)], 2).complete).toBe(true);
+  });
+
+  it("groups the problem list by building", () => {
+    expect(
+      formatProblemList([done("2102", 1), done("2101", 2), done("3101", 3)]),
+    ).toBe("ตึก 2: 2101 (2), 2102 (1)\nตึก 3: 3101 (3)");
+  });
+
+  it("sends the duty reminder only after the configured time", () => {
+    const early = makePlan({ now: at("07:00"), dutyTeachers: ["ครูสมชาย"] });
+    expect(early.messages).toHaveLength(0);
+
+    const later = makePlan({ now: at("07:30"), dutyTeachers: ["ครูสมชาย", "ครูสมหญิง"] });
+    const message = later.messages.find((item) => item.kind === "duty_reminder");
+    expect(message?.target).toBe("group");
+    expect(message?.text).toContain("1. ครูสมชาย");
+    expect(message?.text).toContain("2. ครูสมหญิง");
+    expect(message?.text).toContain("https://sis.test/inspect");
+  });
+
+  it("does not send a duty reminder when no teacher is assigned", () => {
+    expect(makePlan({ now: at("08:00"), dutyTeachers: [] }).messages).toHaveLength(0);
+  });
+
+  it("does not repeat a notification already handled today", () => {
+    const plan = makePlan({
+      now: at("08:00"),
+      dutyTeachers: ["ครูสมชาย"],
+      completedKinds: new Set(["duty_reminder"]),
+    });
+    expect(plan.messages).toHaveLength(0);
+  });
+
+  it("sends the summary at 17:00 when every room is inspected", () => {
+    const plan = makePlan({
+      now: at("17:00"),
+      inspections: [done("2101", 2), done("2102", 0)],
+    });
+    const message = plan.messages.find((item) => item.kind === "summary");
+    expect(message?.target).toBe("group");
+    expect(message?.text).toContain("ตรวจแล้ว 2/2 ห้อง");
+    expect(message?.text).toContain("2101 (2)");
+  });
+
+  it("waits until the first summary time even when inspections are complete", () => {
+    const plan = makePlan({
+      now: at("16:00"),
+      inspections: [done("2101", 1), done("2102", 0)],
+    });
+    expect(plan.messages.find((item) => item.kind === "summary")).toBeUndefined();
+  });
+
+  it("sends an incomplete summary at the grace time", () => {
+    const plan = makePlan({ now: at("17:30"), inspections: [done("2101", 1)] });
+    const message = plan.messages.find((item) => item.kind === "summary");
+    expect(message?.text).toContain("ยังตรวจไม่ครบ");
+    expect(message?.text).toContain("ยังไม่ตรวจ 1 ห้อง");
+    expect(message?.meta.complete).toBe(false);
+  });
+
+  it("stays quiet between 17:00 and 17:30 while inspections are incomplete", () => {
+    const plan = makePlan({ now: at("17:10"), inspections: [done("2101", 1)] });
+    expect(plan.messages).toHaveLength(0);
+  });
+
+  it("confirms 'ตรวจครบแล้ว' after an incomplete summary", () => {
+    const plan = makePlan({
+      now: at("17:45"),
+      inspections: [done("2101", 0), done("2102", 0)],
+      completedKinds: new Set(["summary"]),
+      summaryWasIncomplete: true,
+    });
+    const message = plan.messages.find((item) => item.kind === "summary_late");
+    expect(message?.text.startsWith("ตรวจครบแล้ว")).toBe(true);
+  });
+
+  it("warns the admin before turning the day into an automatic holiday", () => {
+    const plan = makePlan({ now: at("16:35") });
+    const message = plan.messages.find((item) => item.kind === "auto_holiday_warn");
+    expect(message?.target).toBe("admin");
+    expect(message?.text).toContain("ยังไม่มีการตรวจห้องเรียนวันนี้");
+    expect(plan.actions).toHaveLength(0);
+  });
+
+  it("sets an automatic holiday after the decision time and skips the summary", () => {
+    const plan = makePlan({ now: at("17:00") });
+    expect(plan.actions).toContainEqual({
+      type: "set_auto_holiday",
+      note: "ไม่มีการตรวจภายในเวลา 16:50",
+    });
+    expect(plan.messages.map((item) => item.kind)).toEqual(["auto_holiday"]);
+  });
+
+  it("cancels an automatic holiday once inspections appear", () => {
+    const plan = makePlan({
+      now: at("16:40"),
+      schoolDay: false,
+      calendar: { date: PLAN_DATE, kind: "holiday", note: null, is_auto: true },
+      inspections: [done("2101", 0)],
+    });
+    expect(plan.actions).toEqual([{ type: "cancel_auto_holiday" }]);
+    expect(plan.messages).toHaveLength(0);
+  });
+
+  it("does nothing on a holiday", () => {
+    const plan = makePlan({
+      now: at("17:30"),
+      schoolDay: false,
+      calendar: { date: PLAN_DATE, kind: "holiday", note: "วันหยุด", is_auto: false },
+    });
+    expect(plan.messages).toHaveLength(0);
+    expect(plan.actions).toHaveLength(0);
+    expect(plan.note).toBe("วันหยุด");
+  });
+
+  it("respects per-feature switches", () => {
+    const settings = defaultLineSettings();
+    settings.features.summary = false;
+    const plan = makePlan({ now: at("17:30"), settings, inspections: [done("2101", 1)] });
+    expect(plan.messages).toHaveLength(0);
+  });
+
+  it("finalizes the day and reports missing rooms before midnight", () => {
+    const plan = makePlan({ now: at("23:55"), inspections: [done("2101", 1)] });
+    expect(plan.actions).toContainEqual({ type: "finalize_day", date: PLAN_DATE });
+    const message = plan.messages.find((item) => item.kind === "end_of_day");
+    expect(message?.target).toBe("admin");
+    expect(message?.text).toContain("ยังไม่ตรวจ 1 ห้อง");
+  });
+
+  it("catches up yesterday's unfinished day in the early morning", () => {
+    const plan = makePlan({
+      date: "2026-12-06",
+      now: new Date("2026-12-07T00:20:00+07:00"),
+      isToday: false,
+      inspections: [done("2101", 0)],
+    });
+    expect(plan.actions).toContainEqual({ type: "finalize_day", date: "2026-12-06" });
+    expect(plan.messages.map((item) => item.kind)).toEqual(["end_of_day"]);
+  });
+
+  it("still records yesterday's missing rooms later in the day without spamming", () => {
+    const plan = makePlan({
+      date: "2026-12-06",
+      now: new Date("2026-12-07T09:00:00+07:00"),
+      isToday: false,
+      inspections: [done("2101", 0)],
+    });
+    expect(plan.actions).toContainEqual({ type: "finalize_day", date: "2026-12-06" });
+    expect(plan.messages).toHaveLength(0);
+  });
+
+  it("never lets a message exceed the LINE text limit", () => {
+    const clamped = clampLineText("ก".repeat(6000));
+    expect(clamped.length).toBeLessThanOrEqual(4900);
+    expect(clamped.endsWith("…")).toBe(true);
+    expect(clampLineText("สั้น ๆ")).toBe("สั้น ๆ");
   });
 });

@@ -16,7 +16,7 @@
 | Phase 3 — Core inspection | เสร็จ (แผนผังห้อง, กล้องในระบบ, บันทึก/แก้ไขผลตรวจ, คิวอัปโหลดเมื่อเน็ตหลุด) |
 | Phase 4 — Ranking / public | เสร็จ (หน้าอันดับอันดับร่วม, รายละเอียดห้อง, รูปหลักฐาน, ยื่นคำร้องขอคืนคะแนน) |
 | Phase 5 — Admin / reports | เสร็จ (ภาพรวม, อนุมัติคำร้อง+คืนคะแนน, บัญชีครู, รายงาน CSV/พิมพ์ PDF) |
-| Phase 6 — LINE notification | ยังไม่เริ่ม |
+| Phase 6 — LINE notification | เสร็จ (สวิตช์เปิด/ปิด + โหมดทดสอบ, แจ้งเตือนครูเวร, สรุป, วันหยุดอัตโนมัติ, ปฏิทิน/ครูเวร) |
 | Phase 7 — Pilot / launch | ยังไม่เริ่ม |
 
 ## โครงสร้างโปรเจกต์
@@ -65,6 +65,7 @@ npm install
 
 1. เนื้อหาไฟล์ `supabase/migrations/20261205090000_init.sql`
 2. เนื้อหาไฟล์ `supabase/seed.sql`
+3. เนื้อหาไฟล์ `supabase/migrations/20261207120000_line_notifications.sql` (Phase 6 — ต้องรันก่อนใช้หน้าแจ้งเตือน)
 
 หรือใช้ Supabase CLI ถ้าติดตั้งไว้แล้ว
 
@@ -154,9 +155,20 @@ npm run dev
 - คำร้องที่อนุมัติแล้วจะสร้างรายการ `score_entries` source `appeal_credit` เป็นค่าลบเท่ากับคะแนนที่ถูกหักจริง (คืนได้ครั้งเดียวต่อคำร้อง)
 - วันที่ได้คะแนนคืนเต็มจำนวน หน้าประวัติห้องจะแสดง "เรียบร้อย" และซ่อนหลักฐานเดิมไว้ในส่วนพับ "ดูหลักฐานเดิม (คืนคะแนนแล้ว)"
 - บัญชีที่ปิดใช้งานจะถูก ban ใน Supabase Auth ด้วย เพื่อห้ามล็อกอินใหม่และตัดการต่ออายุ session (access token เดิมอาจใช้ได้จนหมดอายุ)
-- หน้า admin อยู่ที่ `/admin` (ภาพรวม), `/admin/appeals`, `/admin/users`, `/admin/reports` — ต้องเป็น `role = 'admin'`
+- หน้า admin อยู่ที่ `/admin` (ภาพรวม), `/admin/appeals`, `/admin/users`, `/admin/calendar`, `/admin/notifications`, `/admin/reports` — ต้องเป็น `role = 'admin'`
 - รายงานดาวน์โหลดเป็น CSV UTF-8 (BOM) เปิดใน Excel ได้ และพิมพ์/บันทึก PDF จากหน้าเว็บได้
 - `proxy.ts` ทำหน้าที่ต่ออายุ session แทน `middleware.ts` ของ Next.js รุ่นก่อน
+
+### LINE notification (Phase 6)
+
+- ระบบเริ่มต้นที่ **ปิดใช้งาน + โหมดทดสอบ** ต้องเปิดเองที่ `/admin/notifications`
+- ตั้งเวลาและเปิด/ปิดแต่ละรายการได้ในหน้าเว็บ ไม่ต้อง deploy ใหม่
+- ตัวรันอยู่ที่ `POST /api/notifications/run` ป้องกันด้วย `CRON_SECRET`
+  ตั้งเวลาเรียกด้วย Supabase `pg_cron` + `pg_net` (หรือ Vercel Cron) — ดู `docs/architecture/phase6-line.md`
+- กันส่งซ้ำด้วย `notification_log` unique `(sent_date, kind)` + การจองแบบ compare-and-swap
+- `dry_run` / `skipped` ไม่นับว่าส่งแล้ว ระบบจะลองใหม่เมื่อพร้อม เพื่อไม่ให้ข้อความหลุดทั้งวัน
+- ต้องตั้ง `LINE_CHANNEL_SECRET` เพื่อให้ webhook ค้นหา Group ID / User ID ได้
+- ค่าในฐานข้อมูลจะถูกใช้ก่อน ถ้าว่างจึงใช้ env (`LINE_CHANNEL_ACCESS_TOKEN`, `LINE_GROUP_ID`, `LINE_ADMIN_USER_ID`)
 
 ## เอกสาร
 
@@ -165,6 +177,7 @@ npm run dev
 - Wireframe: `docs/ux/wireframes.md`
 - แผน Phase 2: `docs/architecture/phase2-foundation.md`
 - แผน Phase 5: `docs/architecture/phase5-admin.md`
+- แผน Phase 6 (LINE): `docs/architecture/phase6-line.md`
 - สัญญาอนุญาตของไลบรารีที่ใช้: `THIRD-PARTY.md`
 
 ## เทคโนโลยี

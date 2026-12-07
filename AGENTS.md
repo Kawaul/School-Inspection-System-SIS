@@ -94,10 +94,9 @@ When implementation is authorized:
 
 # 9. Current Project Constraints
 
-- The project is currently in the requirements and planning phase.
-- No implementation has started. Do not start implementation without explicit authorization.
-- Proposed technology stack: Next.js + TypeScript + Tailwind CSS, Supabase, Vercel, LINE Messaging API. Not yet approved.
-- System architecture has not been finalized.
+- Phase 0–6 implemented; Phase 7 (pilot / launch) has not started.
+- Do not start a new phase without explicit authorization.
+- Technology stack approved (Section 11.10): Next.js 16 + TypeScript + Tailwind CSS, Supabase, Vercel, LINE Messaging API.
 - Confirmed requirements are recorded in Section 11.
 - Missing or unconfirmed information is tracked in `missdata.md`. Update both files together.
 - Features must be validated with project stakeholders.
@@ -288,6 +287,19 @@ When completing a task, report:
 - จบวัน (23:59) หากยังมีห้องที่ไม่ถูกตรวจ ให้แจ้ง admin ทาง LINE ส่วนตัว
 - ระบบต้องบันทึก auto-holiday ไว้ให้ admin ตรวจสอบและแก้ไขได้
 
+การนำไปใช้ (Phase 6):
+
+- มี **สวิตช์เปิด/ปิดระบบ LINE** และ **โหมดทดสอบ (dry run)** ที่หน้า `/admin/notifications`
+  ค่าเริ่มต้นคือปิด + ทดสอบ เพื่อไม่ให้ส่งข้อความระหว่างพัฒนา
+- เปิด/ปิดแยก 4 รายการ (แจ้งเตือนครูเวร, สรุป, วันหยุดอัตโนมัติ, ปิดวัน) และตั้งเวลาได้จากหน้าเว็บ
+- เก็บค่าในตาราง `app_settings` (service role เท่านั้น) โดยใช้ env เป็น fallback
+- ตัวรันคือ `POST /api/notifications/run` ป้องกันด้วย `CRON_SECRET`
+  เรียกด้วย `pg_cron` + `pg_net` ทุก 5 นาที (ทดแทน Edge Function ที่ยัง deploy ไม่ได้)
+- กันส่งซ้ำด้วย `notification_log` unique `(sent_date, kind)` + การจองแบบ compare-and-swap
+- สถานะ `dry_run` / `skipped` ไม่กินสิทธิ์ของวัน ระบบจะลองใหม่เมื่อพร้อม
+- ปิดวันใช้เวลา 23:55 (ไม่ใช่ 23:59) เพื่อให้รอบ 5 นาทีทำงานทัน และ `finalize_day` เป็น idempotent
+- `/api/line/webhook` ใช้ค้นหา Group ID / User ID โดยตรวจ `x-line-signature`
+
 ## 11.9 Out of Scope (MVP)
 
 - ระบบหัวหน้าเวร
@@ -305,7 +317,7 @@ When completing a task, report:
 - Hosting: Vercel
 - LINE integration: Messaging API + LINE OA
 - Authentication: Supabase Auth ด้วย email + password ภายใน โดยผู้ใช้กรอก **username** และ server แปลงเป็นบัญชี Auth ที่ผูกไว้
-- ตารางเวลาแจ้งเตือน LINE: Supabase `pg_cron` + Edge Function (ตรวจทุก 5 นาที และกันส่งซ้ำด้วย `notification_log`)
+- ตารางเวลาแจ้งเตือน LINE: Supabase `pg_cron` + `pg_net` เรียก `POST /api/notifications/run` (ตรวจทุก 5 นาที, ป้องกันด้วย `CRON_SECRET`, กันส่งซ้ำด้วย `notification_log`) — เดิมอนุมัติเป็น Edge Function แต่ยัง deploy ไม่ได้ด้วยเครื่องมือปัจจุบัน จึงใช้ route handler ของ Next.js แทน
 - คะแนน: เก็บเป็น ledger ในตาราง `score_entries`; อันดับ = ผลรวมคะแนนตามช่วงวันที่
 - รูปหลักฐาน: bucket private + signed URL อายุสั้น (public ยังดูได้ผ่านหน้าเว็บ)
 - ไลบรารีที่ใช้ต้องมีสัญญาอนุญาตชัดเจนและบันทึกใน `THIRD-PARTY.md`
@@ -355,6 +367,7 @@ When completing a task, report:
 | 2026-12-06 | ยืนยันกติกาคะแนน: **1 รูป = 1 ข้อ** ถ้าปัญหาเดียวกันมีหลายจุดให้ถ่ายหลายรูปและนับหลายข้อ |
 | 2026-12-07 | Phase 5: หน้า admin ภาพรวม, อนุมัติ/ไม่อนุมัติคำร้องพร้อมคืนคะแนนอัตโนมัติ, จัดการบัญชีครู (สร้าง/ตั้งรหัสผ่าน/ปิดใช้งาน), รายงานสรุป + CSV/พิมพ์ PDF |
 | 2026-12-07 | หน้าประวัติห้อง: วันที่ได้รับคืนคะแนนเต็มจำนวนแสดง "เรียบร้อย" และพับหลักฐานเดิมไว้ใน "ดูหลักฐานเดิม (คืนคะแนนแล้ว)" |
+| 2026-12-07 | Phase 6: สวิตช์เปิด/ปิด LINE + โหมดทดสอบ, แจ้งเตือนครูเวร/สรุป/วันหยุดอัตโนมัติ/ปิดวัน, ปฏิทิน+ครูเวร, webhook ค้นหา Group ID, cron endpoint |
 
 <!-- BEGIN:nextjs-agent-rules -->
 

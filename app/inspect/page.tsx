@@ -45,6 +45,18 @@ export default async function InspectPage() {
         </p>
       </div>
 
+      {profile?.role === "admin" ? (
+        <Link className="card building-link" href="/admin" style={{ marginTop: 14 }}>
+          <div className="filter-row" style={{ justifyContent: "space-between" }}>
+            <strong>หน้าผู้ดูแลระบบ</strong>
+            <span className="muted small">คำร้อง · บัญชีครู · รายงาน</span>
+          </div>
+          <p className="muted small" style={{ marginTop: 6, color: "var(--primary)", fontWeight: 700 }}>
+            เปิดหน้าผู้ดูแลระบบ ›
+          </p>
+        </Link>
+      ) : null}
+
       <div className="card" style={{ marginTop: 14 }}>
         <div className="filter-row" style={{ justifyContent: "space-between" }}>
           <strong>ความคืบหน้าวันนี้</strong>

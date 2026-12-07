@@ -3,12 +3,68 @@ import { notFound } from "next/navigation";
 import { SetupNotice } from "@/components/ui/setup-notice";
 import { fetchEvidence, fetchRanking, fetchRoomDays } from "@/lib/data/public";
 import { checklistItem } from "@/lib/domain/checklist";
+import { summarizeRoomDay } from "@/lib/domain/inspection";
 import { addDays, thaiDate, todayInBangkok } from "@/lib/domain/period";
 import { BUILDINGS, parseRoomCode } from "@/lib/domain/rooms";
 import { isTied, rankOf, rankRooms } from "@/lib/domain/scoring";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type RoomParams = Promise<{ code: string }>;
+
+type EvidencePhoto = { type: string; url: string | null };
+
+const TONE_COLOR = {
+  info: "var(--muted)",
+  warning: "var(--warning)",
+  danger: "var(--danger)",
+  success: "var(--success)",
+} as const;
+
+const TONE_BANNER = {
+  info: "banner-info",
+  warning: "banner-warn",
+  danger: "banner-danger",
+  success: "banner-success",
+} as const;
+
+function EvidenceGallery({ photos, refunded }: { photos: EvidencePhoto[]; refunded: boolean }) {
+  const grid = (
+    <div className="evidence-grid">
+      {photos.map((photo, index) => {
+        const label = checklistItem(photo.type)?.label ?? photo.type;
+        return (
+          <figure className="evidence-item" key={`${photo.type}-${index}`}>
+            {photo.url ? (
+              <a href={photo.url} target="_blank" rel="noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  className="evidence-photo"
+                  src={photo.url}
+                  alt={`หลักฐาน ${label}`}
+                  loading="lazy"
+                />
+              </a>
+            ) : (
+              <div className="evidence-photo evidence-photo-empty">ไม่มีรูป</div>
+            )}
+            <figcaption className="small muted">{label}</figcaption>
+          </figure>
+        );
+      })}
+    </div>
+  );
+
+  if (!refunded) return grid;
+
+  return (
+    <details style={{ marginTop: 10 }}>
+      <summary style={{ cursor: "pointer", fontWeight: 700, minHeight: 44 }}>
+        ดูหลักฐานเดิม (คืนคะแนนแล้ว)
+      </summary>
+      {grid}
+    </details>
+  );
+}
 
 export default async function RoomPage({ params }: { params: RoomParams }) {
   const { code } = await params;
@@ -41,6 +97,25 @@ export default async function RoomPage({ params }: { params: RoomParams }) {
     }
   }
 
+  // คะแนนที่ได้รับคืนจากคำร้องที่อนุมัติแล้ว (เก็บเป็นค่าลบใน ledger)
+  const refundedByDate = new Map<string, number>();
+  if (admin) {
+    const { data: credits } = await admin
+      .from("score_entries")
+      .select("entry_date, points")
+      .eq("room_code", code)
+      .eq("source", "appeal_credit")
+      .gte("entry_date", from)
+      .lte("entry_date", today);
+
+    for (const row of credits ?? []) {
+      refundedByDate.set(
+        row.entry_date,
+        (refundedByDate.get(row.entry_date) ?? 0) + Math.abs(Number(row.points)),
+      );
+    }
+  }
+
   const schoolRank = rankOf(week, code);
   const buildingRanked = rankRooms(week.filter((room) => room.building_id === parts.building));
   const buildingRank = rankOf(buildingRanked, code);
@@ -55,6 +130,12 @@ export default async function RoomPage({ params }: { params: RoomParams }) {
   const daysByDate = new Map((days ?? []).map((day) => [day.inspection_date, day]));
   const history = Array.from({ length: 7 }, (_, index) => addDays(today, -index));
   const todayRecord = daysByDate.get(today);
+  const todaySummary = summarizeRoomDay(
+    todayRecord
+      ? { status: todayRecord.status, violationCount: todayRecord.violation_count }
+      : null,
+    refundedByDate.get(today) ?? 0,
+  );
 
   return (
     <main className="shell">
@@ -96,26 +177,8 @@ export default async function RoomPage({ params }: { params: RoomParams }) {
         </p>
       </div>
 
-      <div
-        className={`banner ${
-          !todayRecord
-            ? "banner-info"
-            : todayRecord.status === "unavailable"
-              ? "banner-warn"
-              : todayRecord.violation_count > 0
-                ? "banner-danger"
-                : "banner-success"
-        }`}
-        style={{ marginTop: 14 }}
-      >
-        วันนี้:{" "}
-        {!todayRecord
-          ? "ยังไม่ตรวจ"
-          : todayRecord.status === "unavailable"
-            ? "ตรวจไม่ได้"
-            : todayRecord.violation_count > 0
-              ? `พบ ${todayRecord.violation_count} ข้อ`
-              : "เรียบร้อย"}
+      <div className={`banner ${TONE_BANNER[todaySummary.tone]}`} style={{ marginTop: 14 }}>
+        วันนี้: {todaySummary.label}
       </div>
 
       <h2 className="section-title">ประวัติ 7 วัน</h2>
@@ -124,20 +187,10 @@ export default async function RoomPage({ params }: { params: RoomParams }) {
           const record = daysByDate.get(date);
           const photos = evidenceByDate.get(date) ?? [];
           const isToday = date === today;
-          const statusText = !record
-            ? "ยังไม่ตรวจ"
-            : record.status === "unavailable"
-              ? "ตรวจไม่ได้"
-              : record.violation_count > 0
-                ? `พบ ${record.violation_count} ข้อ`
-                : "เรียบร้อย";
-          const statusColor = !record
-            ? undefined
-            : record.status === "unavailable"
-              ? "var(--warning)"
-              : record.violation_count > 0
-                ? "var(--danger)"
-                : "var(--success)";
+          const summary = summarizeRoomDay(
+            record ? { status: record.status, violationCount: record.violation_count } : null,
+            refundedByDate.get(date) ?? 0,
+          );
 
           return (
             <div className="card" key={date}>
@@ -146,33 +199,13 @@ export default async function RoomPage({ params }: { params: RoomParams }) {
                   {isToday ? "วันนี้" : thaiDate(date, false)}
                   {isToday ? ` · ${thaiDate(date, false)}` : ""}
                 </strong>
-                <span style={{ color: statusColor, fontWeight: 800 }}>{statusText}</span>
+                <span style={{ color: TONE_COLOR[summary.tone], fontWeight: 800 }}>
+                  {summary.label}
+                </span>
               </div>
 
               {photos.length ? (
-                <div className="evidence-grid">
-                  {photos.map((photo, index) => {
-                    const label = checklistItem(photo.type)?.label ?? photo.type;
-                    return (
-                      <figure className="evidence-item" key={`${photo.type}-${index}`}>
-                        {photo.url ? (
-                          <a href={photo.url} target="_blank" rel="noreferrer">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              className="evidence-photo"
-                              src={photo.url}
-                              alt={`หลักฐาน ${label}`}
-                              loading="lazy"
-                            />
-                          </a>
-                        ) : (
-                          <div className="evidence-photo evidence-photo-empty">ไม่มีรูป</div>
-                        )}
-                        <figcaption className="small muted">{label}</figcaption>
-                      </figure>
-                    );
-                  })}
-                </div>
+                <EvidenceGallery photos={photos} refunded={summary.refunded} />
               ) : null}
             </div>
           );

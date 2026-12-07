@@ -73,6 +73,7 @@ export default async function AdminNotificationsPage() {
           ) : settings.dryRun ? (
             <p className="banner banner-warn">
               เปิดใช้งานในโหมดทดสอบ — ระบบบันทึกข้อความไว้ให้ตรวจ แต่ยังไม่ส่งจริง
+              และไม่แก้ปฏิทินหรือคะแนน
             </p>
           ) : missing.length ? (
             <p className="banner banner-danger">

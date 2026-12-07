@@ -40,7 +40,7 @@ export function LineSettingsForm({ settings, hasToken, tokenHint, disabled }: Pr
         <span>
           <strong>โหมดทดสอบ (dry run)</strong>
           <span className="field-hint">
-            เปิดไว้ = ระบบบันทึกข้อความไว้ให้ตรวจ แต่ไม่ส่งเข้ากลุ่มจริง
+            เปิดไว้ = ระบบบันทึกข้อความไว้ให้ตรวจ แต่ไม่ส่งจริง และไม่แก้ปฏิทินหรือคะแนน
           </span>
         </span>
       </label>

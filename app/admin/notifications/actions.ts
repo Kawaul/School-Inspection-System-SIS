@@ -171,7 +171,7 @@ export async function runNotificationsNow(): Promise<LineActionState> {
   return {
     ok: outcomeSummary(result.outcomes),
     detail: result.dryRun
-      ? "โหมดทดสอบ: ระบบบันทึกข้อความไว้แต่ไม่ได้ส่งจริง"
+      ? "โหมดทดสอบ: ระบบบันทึกข้อความไว้แต่ไม่ได้ส่งจริง และไม่แก้ปฏิทินหรือคะแนน"
       : failed.length
         ? `มีข้อความล้มเหลว ${failed.length} รายการ ระบบจะลองใหม่ในรอบถัดไป`
         : undefined,

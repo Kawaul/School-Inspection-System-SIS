@@ -214,7 +214,10 @@ export async function runNotifications(
 
   for (const date of dates) {
     const plan = await collectDayPlan(admin, date, today, now, settings);
-    const failedActions = await executeActions(admin, date, plan.actions);
+    // โหมดทดสอบต้องไม่มีผลข้างเคียง: ไม่แตะปฏิทินและไม่ปิดยอดคะแนน
+    const failedActions = settings.dryRun
+      ? new Set<string>()
+      : await executeActions(admin, date, plan.actions);
 
     for (const message of plan.messages) {
       outcomes.push(
